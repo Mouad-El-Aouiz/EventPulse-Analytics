@@ -3,12 +3,18 @@ import {
   createAuditLogModule,
   type AuditLogModule,
 } from '../../modules/audit-logs/audit-log.module.js';
+import {
+  createAnalyticsModule,
+  type AnalyticsModule,
+} from '../../modules/analytics/analytics.module.js';
 import { createAuthRouter } from '../../modules/auth/auth.module.js';
 import {
   createCheckInsModule,
   type CheckInsModule,
 } from '../../modules/check-ins/check-ins.module.js';
 import { createEventsModule, type EventsModule } from '../../modules/events/events.module.js';
+import { createExportsModule, type ExportsModule } from '../../modules/exports/exports.module.js';
+import { createImportsModule, type ImportsModule } from '../../modules/imports/imports.module.js';
 import {
   createOrganizationsModule,
   type OrganizationsModule,
@@ -38,6 +44,9 @@ export function createV1Router(): Router {
   let transactionsModule: TransactionsModule | undefined;
   let refundsModule: RefundsModule | undefined;
   let checkInsModule: CheckInsModule | undefined;
+  let importsModule: ImportsModule | undefined;
+  let analyticsModule: AnalyticsModule | undefined;
+  let exportsModule: ExportsModule | undefined;
 
   // Modules own their Prisma resources and are initialized on first use so that
   // health checks and unrelated routes do not open database connections.
@@ -89,6 +98,26 @@ export function createV1Router(): Router {
   router.use('/check-ins', (req, res, next) => {
     checkInsModule ??= createCheckInsModule();
     checkInsModule.checkInsRouter(req, res, next);
+  });
+
+  router.use('/imports', (req, res, next) => {
+    importsModule ??= createImportsModule();
+    importsModule.importsRouter(req, res, next);
+  });
+
+  router.use('/analytics', (req, res, next) => {
+    analyticsModule ??= createAnalyticsModule();
+    analyticsModule.analyticsRouter(req, res, next);
+  });
+
+  router.use('/exports', (req, res, next) => {
+    exportsModule ??= createExportsModule();
+    exportsModule.exportsRouter(req, res, next);
+  });
+
+  router.use('/reports', (req, res, next) => {
+    exportsModule ??= createExportsModule();
+    exportsModule.reportsRouter(req, res, next);
   });
 
   return router;

@@ -16,6 +16,23 @@ services:
       retries: 10
       start_period: 5s
 
+  # Application Redis shared by rate limiting and BullMQ. AOF is required by
+  # WORKERS_ARCHITECTURE.md §13: without persistence, queued jobs are lost on a
+  # Redis restart. everysec bounds data loss to about one second.
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--appendfsync', 'everysec']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 2s
+
   # Disposable Redis dedicated to integration tests. It intentionally has no
   # volume: rate-limit keys must not survive a container recreation.
   redis-test:
@@ -32,3 +49,4 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:

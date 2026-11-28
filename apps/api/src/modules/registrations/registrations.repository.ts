@@ -22,11 +22,17 @@ export interface RegistrationCreateData {
   ticketId: string;
   source: RegistrationSource;
   sourceDetail: string | null;
+  status?: RegistrationStatus;
+  registeredAt?: Date;
+  cancelledAt?: Date | null;
 }
 
 export interface RegistrationUpdateData {
   status?: RegistrationStatus;
   ticketId?: string;
+  source?: RegistrationSource;
+  sourceDetail?: string | null;
+  registeredAt?: Date;
   cancelledAt?: Date | null;
   deletedAt?: Date | null;
 }

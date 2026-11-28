@@ -10,6 +10,7 @@ import { errorLogFields, sanitizedErrorFields } from './errors/error-logging.js'
 import { flushAuthAudits } from './modules/auth/auth.module.js';
 import type { AuditFlushResult } from './modules/auth/auth.service.js';
 import { getPasswordResetEmailStatus } from './shared/mail/mail-status.js';
+import { closeQueues } from './shared/queue/queues.js';
 import { closeSharedRedis } from './shared/redis/redis-connection.js';
 
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -31,6 +32,8 @@ const DATABASE_DISCONNECTED_MESSAGE = 'Database connection closed';
 const DATABASE_DISCONNECT_FAILED_MESSAGE = 'Database disconnection failed';
 const REDIS_DISCONNECTED_MESSAGE = 'Redis connection closed';
 const REDIS_DISCONNECT_FAILED_MESSAGE = 'Redis disconnection failed';
+const QUEUES_CLOSED_MESSAGE = 'BullMQ producer queues closed';
+const QUEUES_CLOSE_FAILED_MESSAGE = 'BullMQ producer queues failed to close';
 const PASSWORD_RESET_EMAIL_DISABLED_MESSAGE = 'Password reset email delivery is disabled';
 const AUDIT_FLUSH_COMPLETED_MESSAGE = 'Auth audit flush completed';
 const AUDIT_FLUSH_TIMED_OUT_MESSAGE = 'Auth audit flush timed out';
@@ -148,6 +151,15 @@ async function flushAuditTrail(
   }
 }
 
+async function closeProducerQueues(logger: Logger, port: number): Promise<void> {
+  try {
+    await closeQueues();
+    logger.info({ port }, QUEUES_CLOSED_MESSAGE);
+  } catch (error) {
+    logger.error({ ...errorLogFields(error), port }, QUEUES_CLOSE_FAILED_MESSAGE);
+  }
+}
+
 async function disconnectRedis(logger: Logger, port: number): Promise<void> {
   try {
     await closeSharedRedis();
@@ -212,6 +224,7 @@ function createServerHandle(server: Server, options: ServerLifecycleOptions): Se
               options.auditFlushTimeoutMs,
             );
             await disconnectDatabase(options.database, options.logger, options.port);
+            await closeProducerQueues(options.logger, options.port);
             await disconnectRedis(options.logger, options.port);
             resolve();
           })();

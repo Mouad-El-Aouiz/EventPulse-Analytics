@@ -9,6 +9,7 @@ import type { Clock } from '../../shared/ports/clock.port.js';
 import type { ActorContext } from '../../shared/types/actor-context.js';
 import { eventNotFoundError } from '../events/events.errors.js';
 import type { Page } from '../events/events.service.js';
+import { evaluateCheckInEligibility } from './check-in-policy.js';
 import {
   checkInDuplicateError,
   checkInEventRequiredError,
@@ -22,8 +23,6 @@ import {
   type CheckInSort,
   type CheckInView,
 } from './check-ins.types.js';
-
-const WINDOW_MINUTE_MS = 60_000;
 
 interface InvalidCheckInInput {
   reason: CheckInReason;
@@ -180,50 +179,16 @@ export class CheckInsService {
       });
     }
 
-    if (event.status === 'CANCELLED') {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'EVENT_CANCELLED',
-        eventId: event.id,
-        participantId: participant.id,
-        registrationId: registration.id,
-        checkedInAt,
-        source: body.source,
-      });
-    }
+    const eligibility = evaluateCheckInEligibility({
+      event,
+      registrationStatus: registration.status,
+      hasValidCheckIn: false,
+      checkedInAt,
+    });
 
-    if (registration.status === 'CANCELLED') {
+    if (eligibility.status === 'INVALID') {
       return this.recordInvalid(actor, metadata, {
-        reason: 'REGISTRATION_CANCELLED',
-        eventId: event.id,
-        participantId: participant.id,
-        registrationId: registration.id,
-        checkedInAt,
-        source: body.source,
-      });
-    }
-
-    if (registration.status !== 'CONFIRMED') {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'REGISTRATION_NOT_CONFIRMED',
-        eventId: event.id,
-        participantId: participant.id,
-        registrationId: registration.id,
-        checkedInAt,
-        source: body.source,
-      });
-    }
-
-    if (
-      !this.withinWindow(
-        event.startAt,
-        event.endAt,
-        event.checkInOpensOffsetMinutes,
-        event.checkInClosesOffsetMinutes,
-        checkedInAt,
-      )
-    ) {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'OUTSIDE_WINDOW',
+        reason: eligibility.reason,
         eventId: event.id,
         participantId: participant.id,
         registrationId: registration.id,
@@ -296,20 +261,6 @@ export class CheckInsService {
     });
 
     return toCheckInView(checkIn);
-  }
-
-  private withinWindow(
-    startAt: Date,
-    endAt: Date,
-    opensOffsetMinutes: number,
-    closesOffsetMinutes: number,
-    checkedInAt: Date,
-  ): boolean {
-    const opensAt = startAt.getTime() + opensOffsetMinutes * WINDOW_MINUTE_MS;
-    const closesAt = endAt.getTime() + closesOffsetMinutes * WINDOW_MINUTE_MS;
-    const instant = checkedInAt.getTime();
-
-    return instant >= opensAt && instant <= closesAt;
   }
 
   private sortValue(checkIn: CheckInRecord, sort: CheckInSort): string {

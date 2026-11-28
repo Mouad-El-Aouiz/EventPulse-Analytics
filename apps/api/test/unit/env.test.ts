@@ -53,6 +53,22 @@ const defaultAuthConfig = {
   INVITATION_ACCEPT_WINDOW_SECONDS: 900,
 } as const;
 
+const defaultRuntimeConfig = {
+  QUEUE_PREFIX: 'eventpulse:jobs',
+  WORKER_ROLE: 'all',
+  WORKER_IMPORTS_CONCURRENCY: 2,
+  WORKER_EXPORTS_CONCURRENCY: 2,
+  WORKER_MAINTENANCE_CONCURRENCY: 1,
+  STORAGE_ROOT: '.storage',
+  IMPORT_MAX_FILE_BYTES: 10_485_760,
+  IMPORT_MAX_ROWS: 50_000,
+  IMPORT_SCHEMA_VERSION: '1',
+  EXPORT_SIGNED_URL_TTL_SECONDS: 900,
+  MAINTENANCE_SESSION_RETENTION_DAYS: 30,
+  MAINTENANCE_PASSWORD_RESET_RETENTION_DAYS: 7,
+  ANALYTICS_MAX_COMPARE_EVENTS: 10,
+} as const;
+
 describe('parseEnv', () => {
   it('accepts a valid configuration', () => {
     expect(
@@ -72,6 +88,7 @@ describe('parseEnv', () => {
       DATABASE_RUNTIME_URL,
       DATABASE_POOL_SIZE: 7,
       ...defaultAuthConfig,
+      ...defaultRuntimeConfig,
       JWT_ACCESS_SECRET,
       REFRESH_TOKEN_PEPPER,
       PASSWORD_RESET_TOKEN_PEPPER,
@@ -112,6 +129,7 @@ describe('parseEnv', () => {
       DATABASE_URL,
       DATABASE_POOL_SIZE: 10,
       ...defaultAuthConfig,
+      ...defaultRuntimeConfig,
       AUTH_COOKIE_SECURE: false,
     });
   });

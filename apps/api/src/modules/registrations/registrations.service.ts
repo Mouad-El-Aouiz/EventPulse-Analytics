@@ -23,19 +23,13 @@ import type {
   RegistrationListQuery,
   UpdateRegistrationBody,
 } from './registrations.schemas.js';
+import { canTransitionRegistrationStatus } from './registration-status.js';
 import {
   toRegistrationView,
   type RegistrationRecord,
   type RegistrationSort,
   type RegistrationView,
 } from './registrations.types.js';
-
-const ALLOWED_TRANSITIONS: Record<RegistrationStatus, RegistrationStatus[]> = {
-  PENDING: ['CONFIRMED', 'CANCELLED', 'WAITLISTED'],
-  WAITLISTED: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['CANCELLED'],
-  CANCELLED: [],
-};
 
 export interface RegistrationsServiceOptions {
   repository: RegistrationsRepository;
@@ -238,7 +232,7 @@ export class RegistrationsService {
     metadata: RequestMetadata,
     ticketId?: string,
   ): Promise<RegistrationRecord> {
-    if (!ALLOWED_TRANSITIONS[registration.status].includes(nextStatus)) {
+    if (!canTransitionRegistrationStatus(registration.status, nextStatus)) {
       throw registrationInvalidTransitionError();
     }
 

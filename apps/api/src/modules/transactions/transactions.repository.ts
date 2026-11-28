@@ -23,6 +23,8 @@ export interface TransactionCreateData {
   amount: string;
   registrationId?: string;
   boothReservationId?: string;
+  status?: TransactionStatus;
+  paidAt?: Date | null;
 }
 
 export interface RefundCreateData {
@@ -220,6 +222,19 @@ export class TransactionsRepository {
     return tx.transaction.update({
       where: { id: transactionId, organizationId },
       data: { status, paidAt },
+      include: TRANSACTION_INCLUDE,
+    });
+  }
+
+  updatePayment(
+    organizationId: string,
+    transactionId: string,
+    data: { status: TransactionStatus; amount: string; paidAt: Date | null },
+    tx: DatabaseClient = this.client,
+  ): Promise<TransactionRecord> {
+    return tx.transaction.update({
+      where: { id: transactionId, organizationId },
+      data,
       include: TRANSACTION_INCLUDE,
     });
   }

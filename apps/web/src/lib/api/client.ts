@@ -6,7 +6,13 @@ import {
   ApiNetworkError,
 } from './errors';
 import { queryClient } from './query-client';
-import { accessTokenStore, createSingleFlight, type AccessTokenStore } from './refresh';
+import {
+  accessTokenStore,
+  createSingleFlight,
+  type AccessTokenStore,
+  type RefreshSessionResult,
+} from './refresh';
+import { emitSessionExpired } from './session-events';
 import type { ApiProblemDetails, ApiValidationIssue } from './types';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -247,6 +253,10 @@ async function readApiError(response: Response): Promise<ApiError> {
   });
 }
 
+function isUnavailableRefreshError(error: unknown): boolean {
+  return error instanceof ApiNetworkError || (error instanceof ApiError && error.status >= 500);
+}
+
 function extractAccessToken(payload: unknown): string | null {
   if (!isRecord(payload) || !isRecord(payload.data)) {
     return null;
@@ -273,7 +283,7 @@ export class ApiClient {
   private readonly tokenStore: AccessTokenStore;
   private readonly requestIdFactory: () => string;
   private readonly onSessionExpired: (() => void) | undefined;
-  private readonly refreshAccessToken: () => Promise<string | null>;
+  private readonly refreshAccessToken: () => Promise<RefreshSessionResult>;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
@@ -296,7 +306,13 @@ export class ApiClient {
     this.tokenStore.setAccessToken(null);
   }
 
-  refreshSession(): Promise<string | null> {
+  async refreshSession(): Promise<string | null> {
+    const result = await this.refreshAccessToken();
+
+    return result.status === 'refreshed' ? result.accessToken : null;
+  }
+
+  refreshSessionResult(): Promise<RefreshSessionResult> {
     return this.refreshAccessToken();
   }
 
@@ -309,7 +325,7 @@ export class ApiClient {
     this.onSessionExpired?.();
   }
 
-  private async performRefresh(): Promise<string | null> {
+  private async performRefresh(): Promise<RefreshSessionResult> {
     try {
       const payload = await this.execute<unknown>(REFRESH_PATH, { method: 'POST' }, false, false);
       const accessToken = extractAccessToken(payload);
@@ -324,10 +340,14 @@ export class ApiClient {
       }
 
       this.tokenStore.setAccessToken(accessToken);
-      return accessToken;
-    } catch {
+      return { status: 'refreshed', accessToken };
+    } catch (error) {
+      if (isUnavailableRefreshError(error)) {
+        return { status: 'unavailable', error };
+      }
+
       this.expireSession();
-      return null;
+      return { status: 'unauthenticated' };
     }
   }
 
@@ -388,9 +408,9 @@ export class ApiClient {
       throw error;
     }
 
-    const refreshedToken = await this.refreshAccessToken();
+    const refreshResult = await this.refreshAccessToken();
 
-    if (refreshedToken === null) {
+    if (refreshResult.status !== 'refreshed') {
       throw error;
     }
 
@@ -411,5 +431,6 @@ export const apiClient = new ApiClient({
   tokenStore: accessTokenStore,
   onSessionExpired: () => {
     queryClient.clear();
+    emitSessionExpired();
   },
 });

@@ -21,23 +21,23 @@ afterEach(() => {
 });
 
 describe('overview routing', () => {
-  it('renders the protected overview route', () => {
+  it('renders the protected overview route', async () => {
     render(
       <MemoryRouter initialEntries={['/overview']}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('tableau de bord')).toBeTruthy();
+    expect(await screen.findByText('tableau de bord')).toBeTruthy();
   });
 
-  it('redirects the authenticated root route to the overview', () => {
+  it('redirects the authenticated root route to the overview', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('tableau de bord')).toBeTruthy();
+    expect(await screen.findByText('tableau de bord')).toBeTruthy();
   });
 });

@@ -7,7 +7,7 @@ import { KpiGrid } from '../components/kpi-grid';
 import { OverviewCharts } from '../components/overview-charts';
 import { OverviewEventsTable } from '../components/overview-events-table';
 import { OverviewFilters } from '../components/overview-filters';
-import { OverviewHeader, OverviewPageHeading } from '../components/overview-header';
+import { OverviewPageHeading } from '../components/overview-header';
 import { KpiGridSkeleton, SectionError } from '../components/overview-states';
 import { getOverviewErrorMessage } from '../utils/overview-errors';
 import {
@@ -58,11 +58,11 @@ export function OverviewPage() {
 
   if (organizationId.length === 0) {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-4">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
         <p className="text-sm text-danger" role="alert">
           Aucune organisation active n’est disponible pour ce compte.
         </p>
-      </main>
+      </div>
     );
   }
 
@@ -107,90 +107,73 @@ export function OverviewPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
-      <a
-        href="#overview-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
-      >
-        Aller au contenu principal
-      </a>
+    <div className="flex flex-col gap-6">
+      <OverviewPageHeading
+        periodLabel={getPeriodLabel(filters.selection)}
+        periodRange={periodRange}
+        timezone={timezone}
+        includedEventCount={overviewData?.scope.eventIds.length ?? null}
+        isRefreshing={isRefreshing}
+        onRefresh={handleRefresh}
+      />
 
-      <OverviewHeader />
+      <OverviewFilters
+        selection={filters.selection}
+        comparePrevious={filters.comparePrevious}
+        warning={filters.warning}
+        isUpdating={overviewQuery.isFetching && !overviewQuery.isPending}
+        onSelectPreset={handlePresetChange}
+        onApplyCustom={handleCustomRange}
+        onCompareChange={handleCompareChange}
+      />
 
-      <main
-        id="overview-main"
-        tabIndex={-1}
-        className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
-      >
-        <div className="flex flex-col gap-6">
-          <OverviewPageHeading
-            periodLabel={getPeriodLabel(filters.selection)}
-            periodRange={periodRange}
-            timezone={timezone}
-            includedEventCount={overviewData?.scope.eventIds.length ?? null}
-            isRefreshing={isRefreshing}
-            onRefresh={handleRefresh}
-          />
+      {overviewQuery.isError ? (
+        <SectionError
+          title="Indicateurs indisponibles"
+          message={getOverviewErrorMessage(overviewQuery.error)}
+          isRetrying={overviewQuery.isFetching}
+          onRetry={() => {
+            void overviewQuery.refetch();
+          }}
+        />
+      ) : overviewQuery.isPending || overviewData === undefined ? (
+        <KpiGridSkeleton />
+      ) : (
+        <KpiGrid kpis={overviewData.kpis} />
+      )}
 
-          <OverviewFilters
-            selection={filters.selection}
-            comparePrevious={filters.comparePrevious}
-            warning={filters.warning}
-            isUpdating={overviewQuery.isFetching && !overviewQuery.isPending}
-            onSelectPreset={handlePresetChange}
-            onApplyCustom={handleCustomRange}
-            onCompareChange={handleCompareChange}
-          />
+      <OverviewCharts
+        data={revenueQuery.data}
+        isPending={revenueQuery.isPending}
+        isError={revenueQuery.isError}
+        errorMessage={getOverviewErrorMessage(revenueQuery.error)}
+        isRetrying={revenueQuery.isFetching}
+        onRetry={() => {
+          void revenueQuery.refetch();
+        }}
+      />
 
-          {overviewQuery.isError ? (
-            <SectionError
-              title="Indicateurs indisponibles"
-              message={getOverviewErrorMessage(overviewQuery.error)}
-              isRetrying={overviewQuery.isFetching}
-              onRetry={() => {
-                void overviewQuery.refetch();
-              }}
-            />
-          ) : overviewQuery.isPending || overviewData === undefined ? (
-            <KpiGridSkeleton />
-          ) : (
-            <KpiGrid kpis={overviewData.kpis} />
-          )}
+      <OverviewEventsTable
+        events={events}
+        isPending={eventsQuery.isPending}
+        isError={eventsQuery.isError}
+        errorMessage={getOverviewErrorMessage(eventsQuery.error)}
+        isRetrying={eventsQuery.isFetching && !eventsQuery.isFetchingNextPage}
+        isFetchingNextPage={eventsQuery.isFetchingNextPage}
+        isFetchNextPageError={eventsQuery.isFetchNextPageError}
+        hasNextPage={eventsQuery.hasNextPage}
+        onRetry={() => {
+          void eventsQuery.refetch();
+        }}
+        onLoadMore={() => {
+          void eventsQuery.fetchNextPage();
+        }}
+      />
 
-          <OverviewCharts
-            data={revenueQuery.data}
-            isPending={revenueQuery.isPending}
-            isError={revenueQuery.isError}
-            errorMessage={getOverviewErrorMessage(revenueQuery.error)}
-            isRetrying={revenueQuery.isFetching}
-            onRetry={() => {
-              void revenueQuery.refetch();
-            }}
-          />
-
-          <OverviewEventsTable
-            events={events}
-            isPending={eventsQuery.isPending}
-            isError={eventsQuery.isError}
-            errorMessage={getOverviewErrorMessage(eventsQuery.error)}
-            isRetrying={eventsQuery.isFetching && !eventsQuery.isFetchingNextPage}
-            isFetchingNextPage={eventsQuery.isFetchingNextPage}
-            isFetchNextPageError={eventsQuery.isFetchNextPageError}
-            hasNextPage={eventsQuery.hasNextPage}
-            onRetry={() => {
-              void eventsQuery.refetch();
-            }}
-            onLoadMore={() => {
-              void eventsQuery.fetchNextPage();
-            }}
-          />
-
-          <p className="text-xs leading-5 text-muted-foreground">
-            Source : API Analytics EventPulse. Les KPI, comparaisons et répartitions sont calculés
-            côté serveur pour l’organisation active.
-          </p>
-        </div>
-      </main>
+      <p className="text-xs leading-5 text-muted-foreground">
+        Source : API Analytics EventPulse. Les KPI, comparaisons et répartitions sont calculés côté
+        serveur pour l’organisation active.
+      </p>
     </div>
   );
 }

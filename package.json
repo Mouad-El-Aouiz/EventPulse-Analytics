@@ -20,6 +20,7 @@
     "dev:web": "npm run dev --workspace @eventpulse/web",
     "start": "npm run start --workspace @eventpulse/api",
     "test": "npm run test --workspace @eventpulse/api",
+    "test:web": "npm run test --workspace @eventpulse/web",
     "test:watch": "npm run test:watch --workspace @eventpulse/api",
     "test:coverage": "npm run test:coverage --workspace @eventpulse/api",
     "test:integration": "npm run test:integration --workspace @eventpulse/api",

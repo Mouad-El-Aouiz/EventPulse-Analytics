@@ -1,8 +1,8 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { GuestOnlyRoute } from '@/features/auth/components/guest-only-route';
 import { ProtectedRoute } from '@/features/auth/components/protected-route';
 import { LoginPage } from '@/features/auth/pages/login-page';
-import { SessionHomePage } from '@/features/auth/pages/session-home-page';
+import { OverviewPage } from '@/features/overview/pages/overview-page';
 
 function NotFoundPage() {
   return (
@@ -15,9 +15,9 @@ function NotFoundPage() {
         </p>
         <Link
           className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-brand-700"
-          to="/"
+          to="/overview"
         >
-          Retour à l’accueil
+          Retour au tableau de bord
         </Link>
       </div>
     </main>
@@ -31,7 +31,8 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
       </Route>
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<SessionHomePage />} />
+        <Route path="/" element={<Navigate replace to="/overview" />} />
+        <Route path="/overview" element={<OverviewPage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

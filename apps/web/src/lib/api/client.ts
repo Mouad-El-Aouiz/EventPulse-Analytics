@@ -31,6 +31,12 @@ export interface ApiRequestOptions {
   signal?: AbortSignal;
 }
 
+export interface ApiDownloadResult {
+  blob: Blob;
+  filename: string | null;
+  contentType: string | null;
+}
+
 export interface ApiClientOptions {
   baseUrl: string;
   fetcher?: typeof fetch;
@@ -267,6 +273,26 @@ function extractAccessToken(payload: unknown): string | null {
   return typeof accessToken === 'string' && accessToken.length > 0 ? accessToken : null;
 }
 
+function parseDownloadFilename(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(value)?.[1];
+
+  if (encoded !== undefined) {
+    try {
+      return decodeURIComponent(encoded.trim());
+    } catch {
+      return encoded.trim();
+    }
+  }
+
+  return (
+    /filename="([^"]+)"/i.exec(value)?.[1] ?? /filename=([^;]+)/i.exec(value)?.[1]?.trim() ?? null
+  );
+}
+
 function normalizeBaseUrl(value: string): string {
   const normalized = value.trim().replace(/\/+$/, '');
 
@@ -320,6 +346,27 @@ export class ApiClient {
     return this.execute<T>(path, options, true, true);
   }
 
+  async download(path: string, options: ApiRequestOptions = {}): Promise<ApiDownloadResult> {
+    const response = await this.performRequest(path, options, true, true, false);
+    let blob: Blob;
+
+    try {
+      blob = await response.blob();
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error;
+      }
+
+      throw new ApiNetworkError(error);
+    }
+
+    return {
+      blob,
+      filename: parseDownloadFilename(response.headers.get('Content-Disposition')),
+      contentType: response.headers.get('Content-Type'),
+    };
+  }
+
   private expireSession(): void {
     this.tokenStore.setAccessToken(null);
     this.onSessionExpired?.();
@@ -357,8 +404,20 @@ export class ApiClient {
     allowRefresh: boolean,
     sendAuth: boolean,
   ): Promise<T> {
+    const response = await this.performRequest(path, options, allowRefresh, sendAuth, true);
+
+    return readSuccessBody<T>(response);
+  }
+
+  private async performRequest(
+    path: string,
+    options: ApiRequestOptions,
+    allowRefresh: boolean,
+    sendAuth: boolean,
+    acceptJson: boolean,
+  ): Promise<Response> {
     const headers = new Headers(options.headers);
-    headers.set('Accept', 'application/json');
+    headers.set('Accept', acceptJson ? 'application/json' : '*/*');
 
     if (!headers.has(REQUEST_ID_HEADER)) {
       headers.set(REQUEST_ID_HEADER, this.requestIdFactory());
@@ -372,9 +431,11 @@ export class ApiClient {
       }
     }
 
-    let body: string | undefined;
+    let body: RequestInit['body'];
 
-    if (options.body !== undefined) {
+    if (options.body instanceof FormData) {
+      body = options.body;
+    } else if (options.body !== undefined) {
       headers.set('Content-Type', 'application/json');
       body = JSON.stringify(options.body);
     }
@@ -399,7 +460,7 @@ export class ApiClient {
     }
 
     if (response.ok) {
-      return readSuccessBody<T>(response);
+      return response;
     }
 
     const error = await readApiError(response);
@@ -415,7 +476,7 @@ export class ApiClient {
     }
 
     try {
-      return await this.execute<T>(path, options, false, sendAuth);
+      return await this.performRequest(path, options, false, sendAuth, acceptJson);
     } catch (retryError) {
       if (retryError instanceof ApiError && retryError.status === 401) {
         this.expireSession();

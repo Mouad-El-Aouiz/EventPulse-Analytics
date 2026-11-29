@@ -18,15 +18,15 @@
 | Clé primaire | `id uuid`, généré côté application ou `gen_random_uuid()` |
 | Horodatage | `timestamptz(3)`, toujours UTC |
 | Montants | `numeric(12,2)` ; devise `char(3)` limitée à `EUR` en V1 |
-| Booléens | `boolean NOT NULL DEFAULT false` |
+| Booléens | `boolean NOT NULL`, valeur par défaut explicite (`false`, sauf `users.is_active` à `true`) |
 | Multi-tenant | `organization_id uuid NOT NULL` sur toute entité métier |
 | Soft delete | `deleted_at timestamptz NULL` uniquement sur les entités éligibles |
-| Timestamps | `created_at`, `updated_at` sur les entités mutables |
+| Timestamps | `created_at` sur toutes les tables ; `updated_at` sur les 14 entités mutables qui le portent |
 | Immuabilité | `check_ins`, `refunds`, `audit_logs` : ni update ni delete |
 | Emails | `citext` pour l'insensibilité à la casse, sans contrainte d'unicité pour les participants |
 | Identifiants référencés | UUID ; `resource_id` d'audit en `text` pour accepter les références externes |
 
-**Extensions PostgreSQL :** `citext` (obligatoire), `pg_trgm` (recherche, optionnelle mais recommandée).
+**Extensions PostgreSQL :** `citext` (obligatoire) et `pg_trgm` (obligatoire). Les deux sont créées par la migration initiale `20261121225300_init_database_schema` ; `20261122105000_trgm_indexes` dépend de `pg_trgm` et échouerait sans elle. Aucune migration ne supprime ces extensions (le scanner refuse `DROP EXTENSION pg_trgm`).
 
 ---
 
@@ -47,7 +47,7 @@
 | Asynchrone | `imports`, `exports` |
 | Traçabilité | `audit_logs` |
 
-**Total : 20 tables.** Aucune table de cache, de snapshot KPI ou de file persistée n'est ajoutée : Redis/BullMQ couvre les files, PostgreSQL reste la source de vérité métier.
+**Total : 20 tables métier**, hors table technique `_prisma_migrations` gérée par Prisma. Aucune table de cache, de snapshot KPI ou de file persistée n'est ajoutée : Redis/BullMQ couvre les files, PostgreSQL reste la source de vérité métier.
 
 ### 2.2 Choix structurants
 
@@ -120,6 +120,7 @@ erDiagram
         uuid family_id
         text refresh_token_hash UK
         timestamptz expires_at
+        timestamptz absolute_expires_at
         timestamptz revoked_at
     }
 ```
@@ -318,7 +319,8 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `organization_id` | uuid | N | FK `organizations.id` ; contexte actif ; null avant sélection |
 | `family_id` | uuid | NN | Famille de rotation pour détection de réutilisation |
 | `refresh_token_hash` | text | NN | Unique ; jamais en clair |
-| `expires_at` | timestamptz(3) | NN | Expiration du refresh |
+| `expires_at` | timestamptz(3) | NN | Expiration glissante du refresh |
+| `absolute_expires_at` | timestamptz(3) | NN | Plafond absolu de la session ; l'expiration effective est le minimum des deux |
 | `revoked_at` | timestamptz(3) | N | Révocation |
 | `replaced_by_session_id` | uuid | N | FK `sessions.id` ; chaîne de rotation |
 | `ip_address` | inet | N | Contexte de connexion |
@@ -327,7 +329,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `last_used_at` | timestamptz(3) | N | Dernier refresh |
 
 **Index :** unique `refresh_token_hash` ; `(user_id, revoked_at)` ; `(family_id)` ; `(expires_at)`.
-**Règles :** une réutilisation d'un token révoqué révoque toute la famille. Le changement d'organisation crée une nouvelle session dans la même famille et révoque l'ancienne.
+**Règles :** une réutilisation d'un token révoqué révoque toute la famille. Le changement d'organisation crée une nouvelle session dans la même famille et révoque l'ancienne. La rotation repousse `expires_at` sans jamais dépasser `absolute_expires_at`, renseigné à la création de la session (30 jours par défaut).
 
 ### 4.3 `password_reset_tokens`
 
@@ -375,7 +377,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 
 **Contraintes :** `UNIQUE (organization_id, user_id)` ; `UNIQUE (organization_id, id)` pour les FK composites.
 **Index :** `(user_id, status)` ; `(organization_id, role, status)`.
-**Règles :** un seul rôle par membership ; le dernier OWNER actif est protégé par transaction applicative.
+**Règles :** un seul rôle par membership ; le dernier OWNER actif est protégé par transaction applicative et verrou d'organisation. La désactivation (`status = DISABLED`, `disabled_at`) révoque les sessions de l'utilisateur pour cette organisation dans la **même transaction** ; cette conséquence reste applicative, pas un trigger SQL. La création/rotation de session verrouille l'organisation (`FOR KEY SHARE`, cohérent avec la FK `sessions.organization_id`) puis la ligne de membership (`FOR UPDATE` avant le verrou utilisateur et l'insertion de session) : une désactivation concurrente et une émission de session ne peuvent pas s'entrelacer pour laisser une session active. Aucune colonne de version ni migration n'est nécessaire, le verrouillage suffit.
 
 ### 4.6 `invitations`
 
@@ -394,7 +396,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `created_at` | timestamptz(3) | NN | Défaut `now()` |
 
 **Index :** unique `token_hash` ; index partiel unique `(organization_id, email) WHERE status = 'PENDING'` ; `(organization_id, status, created_at)`.
-**Règles :** une invitation acceptée crée le membership ; un ADMIN ne peut pas inviter un OWNER.
+**Règles :** le token est stocké uniquement sous forme de hash HMAC et sert de preuve d'email limitée à cette invitation ; il n'existe pas de colonne `email_verified` globale. Une invitation `PENDING` est consommée exactement une fois (`status = ACCEPTED`) dans la transaction qui crée ou réutilise le compte, crée le membership si nécessaire et émet la session. Les acceptations verrouillent l'organisation (`FOR UPDATE`) **avant** la ligne d'invitation (`FOR UPDATE`), le même ordre que la création/révocation : la course acceptation/révocation est sérialisée sans inversion de verrous. Un membership existant incompatible (statut ou rôle différent) ne consomme pas l'invitation ; un membre déjà actif avec le rôle invité consomme le token de façon idempotente, sans doublon de membership (même politique pour les flux public et authentifié). L'unicité partielle `(organization_id, email) WHERE status = 'PENDING'` et le verrou de ligne sur `token_hash` protègent les acceptations concurrentes. Un ADMIN ne peut pas inviter un OWNER.
 
 ### 4.7 `api_keys`
 
@@ -415,7 +417,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `updated_at` | timestamptz(3) | NN | Mise à jour applicative |
 
 **Index :** unique `key_hash` ; `(organization_id, status)`.
-**Règles :** le secret n'est jamais stocké ni journalisé ; seul le hash et le préfixe sont conservés.
+**Règles :** le secret n'est jamais stocké ni journalisé ; seul le hash et le préfixe sont conservés. `expires_at` est optionnel mais doit être strictement futur à la création/rotation ; une clé dont `expires_at <= now()` n'est plus valide. La rotation révoque l'ancienne ligne (`status = REVOKED`, `revoked_at`) et insère une nouvelle ligne dans la même transaction, en conservant `scopes` et, par défaut, `name`/`expires_at`.
 
 ### 4.8 `events`
 
@@ -443,7 +445,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 - `CHECK (check_in_opens_offset_minutes <= check_in_closes_offset_minutes)`.
 - `UNIQUE (organization_id, id)` pour les FK composites.
 - FK composite `(organization_id, manager_membership_id)` → `memberships(organization_id, id)`.
-**Index :** `(organization_id, status, start_at)` ; `(organization_id, type)` ; `(organization_id, manager_membership_id)` ; index partiel `deleted_at IS NULL`.
+**Index :** `(organization_id, status, start_at)` ; `(organization_id, type)` ; `(organization_id, manager_membership_id)` ; index GIN trigram `events_name_trgm_idx`.
 **Règles :** le manager doit être un membership actif de la même organisation et de rôle `EVENT_MANAGER` ; le rôle est vérifié côté service. Un événement a au plus un manager responsable. Lors d'une réassignation, `manager_membership_id` est remplacé : l'ancien responsable perd l'affectation et le nouveau devient l'unique responsable. Transitions `DRAFT → PUBLISHED → ONGOING → COMPLETED → ARCHIVED`, annulation possible depuis `DRAFT`/`PUBLISHED`/`ONGOING` ; `CANCELLED` et `ARCHIVED` sont terminaux ; `ONGOING`, `COMPLETED` et `ARCHIVED` ne sont jamais supprimés ; `ARCHIVED` reste inclus dans l'historique analytique et exclu des vues de performance courante.
 
 ### 4.9 `tickets`
@@ -461,7 +463,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `deleted_at` | timestamptz(3) | N | Soft delete |
 
 **Contraintes :** `UNIQUE (organization_id, id)`.
-**Index :** `(organization_id, event_id)` où `deleted_at IS NULL`.
+**Index :** `(organization_id, event_id)` ; index unique `(organization_id, event_id, id)` pour la cohérence événementielle.
 **Règles :** suppression uniquement sans inscription ; le prix est figé dans la transaction au moment de sa création.
 
 ### 4.10 `participants`
@@ -487,7 +489,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `deleted_at` | timestamptz(3) | N | Soft delete / participant absorbé |
 
 **Contraintes :** `UNIQUE (organization_id, id)` ; `CHECK (merged_into_participant_id <> id)`.
-**Index :** `(organization_id, email)` ; `(organization_id, last_name, first_name)` ; `(organization_id, country, region, city)` ; index partiel `(organization_id) WHERE deleted_at IS NULL` ; index trigram optionnel sur `last_name`, `first_name`, `email`.
+**Index :** `(organization_id, email)` ; `(organization_id, last_name, first_name)` ; `(organization_id, country, region, city)` ; index GIN trigram `participants_first_name_trgm_idx`, `participants_last_name_trgm_idx` et `participants_email_trgm_idx` (expression `((email)::text)`).
 **Règles :** email non unique ; fusion complète et auditée ; un participant fusionné n'est plus actif ; anonymisation et effacement définitif sont irréversibles et distincts.
 
 ### 4.11 `registrations`
@@ -596,7 +598,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `deleted_at` | timestamptz(3) | N | Soft delete |
 
 **Contraintes :** `UNIQUE (organization_id, id)`.
-**Index :** `(organization_id, name)` ; partiel `deleted_at IS NULL`.
+**Index :** `(organization_id, name)` ; index GIN trigram `exhibitors_name_trgm_idx`.
 **Règles :** un exposant peut réserver plusieurs stands et participer à plusieurs événements.
 
 ### 4.16 `booths`
@@ -617,7 +619,7 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `deleted_at` | timestamptz(3) | N | Soft delete |
 
 **Contraintes :** `UNIQUE (organization_id, id)` ; index partiel unique `(organization_id, event_id, code) WHERE deleted_at IS NULL`.
-**Index :** `(organization_id, event_id, status, zone)` ; partiel `deleted_at IS NULL`.
+**Index :** `(organization_id, event_id, status, zone)`.
 **Règles :** `UNAVAILABLE` non réservable et exclu du dénominateur d'occupation ; un stand réservé ne peut pas devenir indisponible sans libération.
 
 ### 4.17 `booth_reservations`
@@ -758,16 +760,22 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 
 1. `organization_id` est `NOT NULL` sur toutes les tables métier.
 2. Les tables parents exposent `UNIQUE (organization_id, id)`.
-3. Les clés étrangères composites incluent `organization_id` :
+3. Les 19 clés étrangères composites incluent `organization_id`. Parmi elles, **6 sont des FK à 3 colonnes de cohérence événementielle** (voir point 4) et 13 sont des FK composites à 2 colonnes. Les principales :
    - `registrations (organization_id, event_id) → events`
    - `registrations (organization_id, participant_id) → participants`
-   - `registrations (organization_id, ticket_id) → tickets`
-   - `transactions (organization_id, registration_id) → registrations`
+   - `registrations (organization_id, event_id, ticket_id) → tickets` (3 colonnes)
+   - `transactions (organization_id, event_id, registration_id) → registrations` (3 colonnes)
+   - `transactions (organization_id, event_id, booth_reservation_id) → booth_reservations` (3 colonnes)
    - `check_ins (organization_id, event_id) → events`
+   - `check_ins (organization_id, event_id, registration_id) → registrations` (3 colonnes)
+   - `check_ins (organization_id, participant_id, registration_id) → registrations` (3 colonnes)
    - `booths (organization_id, event_id) → events`
-   - `booth_reservations (organization_id, booth_id) → booths`
+   - `booth_reservations (organization_id, event_id, booth_id) → booths` (3 colonnes)
    - `refunds (organization_id, transaction_id) → transactions`
-4. Une référence croisée entre organisations est impossible au niveau SQL, pas seulement applicatif.
+4. Les FK 3 colonnes de cohérence événementielle référencent des contraintes uniques 3 colonnes (`tickets_org_event_id_uq`, `booths_org_event_id_uq`, `registrations_org_event_id_uq`, `registrations_org_participant_id_uq`, `booth_reservations_org_event_id_uq`) avec `ON UPDATE RESTRICT ON DELETE RESTRICT`. Elles empêchent qu'un billet, un stand, une inscription, une réservation ou un check-in référence une ligne d'un autre événement. Les FK composites à 2 colonnes qu'elles remplacent ont été supprimées dans `20261122101000_event_integrity_constraints`, avec directive explicite du scanner ; aucune FK simple parallèle ne subsiste pour ces relations.
+5. Les colonnes nullables de `check_ins` utilisent `MATCH SIMPLE` : la cohérence s'applique dès qu'une référence est présente. Le CHECK `check_ins_status_reason_chk` exige les trois références pour un check-in `VALID`.
+6. Une référence croisée entre organisations ou entre événements est impossible au niveau SQL, pas seulement applicatif.
+7. Le catalogue effectif est contrôlé par `npm run db:verify:integrity` (19 FK composites, 6 index partiels, 25 CHECK, 5 contraintes uniques, 18 triggers, 5 index trigram, 3 tables immuables), soit 126 contrôles exécutés.
 
 ### 6.2 Contraintes conditionnelles (index partiels)
 
@@ -779,6 +787,8 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | Transaction stand unique | `UNIQUE (booth_reservation_id) WHERE type = 'BOOTH'` | BR-EXH-005 |
 | Code stand unique | `UNIQUE (organization_id, event_id, code) WHERE deleted_at IS NULL` | BR-EXH-002 |
 | Invitation en attente unique | `UNIQUE (organization_id, email) WHERE status = 'PENDING'` | US-ORG-01 |
+
+Les six index partiels uniques sont créés par `20261121231500_integrity_constraints` et vérifiés par `npm run db:verify:integrity` (nom, table, définition et caractère unique).
 
 ### 6.3 Contraintes de vérification
 
@@ -799,9 +809,28 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | `trg_checkin_immutable` | `check_ins` | Refuse UPDATE et DELETE |
 | `trg_audit_immutable` | `audit_logs` | Refuse UPDATE et DELETE |
 | `trg_refund_immutable` | `refunds` | Refuse UPDATE et DELETE |
-| `trg_touch_updated_at` | tables mutables | Met à jour `updated_at` si non fourni |
+| `trg_touch_updated_at` | 14 tables mutables | Met à jour `updated_at` si la valeur est absente ou identique à l'ancienne |
+
+**Sécurité de `enforce_refund_cap()` :** la fonction est créée avec `SET search_path = pg_catalog, public` et référence `public."transactions"` / `public."refunds"` explicitement (`20261122107000_refund_cap_search_path`). Une table temporaire masquant un nom de relation est neutralisée par la qualification ; un schéma persistant détourné est neutralisé par le `search_path` fixé. La sérialisation des inserts concurrents repose sur `SELECT … FOR UPDATE` sous le niveau d'isolation `READ COMMITTED` par défaut.
 
 **Note :** les transitions de statut métier restent dans les services, pas dans les triggers, afin de conserver des messages d'erreur explicites et auditables.
+
+**Sémantique exacte de `trg_touch_updated_at` :** le trigger est `BEFORE UPDATE`, `FOR EACH ROW`, et exécute :
+
+```sql
+IF NEW."updated_at" IS NOT DISTINCT FROM OLD."updated_at" THEN
+  NEW."updated_at" := now();
+END IF;
+```
+
+Conséquences :
+
+- une mise à jour SQL directe qui omet `updated_at` est rafraîchie ;
+- une valeur explicite différente est respectée ;
+- une valeur explicite identique à l'ancienne est rafraîchie, car un trigger `BEFORE UPDATE` ne peut pas distinguer « omis » de « fourni identique » ;
+- le trigger n'est jamais installé sur `check_ins`, `refunds` ni `audit_logs`, qui sont immuables.
+
+**Immuabilité :** les triggers `prevent_immutable_mutation()` refusent toute opération `UPDATE` ou `DELETE` sur les trois tables d'historique, avec une exception SQL explicite (`restrict_violation`) mentionnant la table et l'opération. Les FK acteurs `ON DELETE SET NULL` restent en place ; supprimer un utilisateur référencé par une ligne immuable échoue donc, conformément à l'absence de suppression utilisateur (suspension via `memberships.status`).
 
 ---
 
@@ -827,13 +856,15 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 ### 7.2 Index de recherche textuelle
 
 - `pg_trgm` sur `participants.first_name`, `participants.last_name`, `participants.email`, `exhibitors.name`, `events.name`.
+- Les colonnes `varchar` utilisent l'opclasse `gin_trgm_ops`. `participants.email` est de type `citext` : l'index est une expression `((email)::text) gin_trgm_ops`.
+- La recherche doit utiliser `(email)::text ILIKE %q%` pour employer l'index email ; un `ILIKE` directement sur `citext` peut ne pas le sélectionner.
 - Recherche `ILIKE %q%` avec limite et tri ; pas de recherche plein texte en V1.
 
 ### 7.3 Règles
 
 - Aucun index sur les colonnes peu sélectives seules (`status`, `type`).
 - Les index composites placent `organization_id` en première position.
-- Les index partiels excluent `deleted_at IS NOT NULL` lorsque pertinent.
+- Les index uniques partiels libèrent l'unicité après suppression logique lorsque la règle métier l'exige (code de stand, invitation en attente).
 - Chaque index est justifié par une requête de liste, de KPI ou de purge.
 - Les index sont vérifiés par `EXPLAIN (ANALYZE, BUFFERS)` sur le jeu de 50k inscriptions.
 
@@ -896,9 +927,24 @@ Légende : `NN` = NOT NULL, `N` = NULL autorisé, `PK` = clé primaire, `FK` = c
 | SQL-05 | Trigger `updated_at` | Uniformité |
 | SQL-06 | Contraintes `CHECK` complexes (transactions, check-ins, réservations) | Support Prisma limité |
 | SQL-07 | Index trigram | Recherche |
-| SQL-08 | Révocation des privilèges UPDATE/DELETE sur tables immuables | Défense supplémentaire |
+| SQL-08 | Rôle groupe `eventpulse_app` sans LOGIN ; privilèges runtime séparés du propriétaire | Défense supplémentaire |
 
-Les migrations seront versionnées et revues ; aucune migration destructive n'est exécutée automatiquement en production.
+**SQL-08 — rôles et privilèges effectifs :**
+
+- le rôle de migration/propriétaire est `eventpulse` (superuser en développement Docker, à restreindre en production) ;
+- `eventpulse_app` est un rôle groupe `NOLOGIN`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, `NOBYPASSRLS`, sans mot de passe ;
+- le login runtime est créé hors migration par l'exploitation et hérite de `eventpulse_app` ;
+- `eventpulse_app` a `USAGE` (sans `CREATE`) sur `public` ;
+- il a `SELECT, INSERT, UPDATE, DELETE` sur les 17 tables mutables ;
+- il a uniquement `SELECT, INSERT` sur `check_ins`, `refunds`, `audit_logs` ;
+- il n'a ni `TRUNCATE`, ni `REFERENCES`, ni `TRIGGER` sur aucune table ;
+- toute nouvelle table doit être ajoutée explicitement aux grants, au manifeste et au vérificateur.
+
+**Limite de protection :** ces privilèges protègent contre l'usage du rôle applicatif, pas contre un propriétaire privilégié. Un propriétaire du schéma, un superutilisateur ou un rôle disposant des droits adéquats peut désactiver un trigger, supprimer une contrainte, remplacer une fonction ou `TRUNCATE` une table. Les protections sont garanties par le rôle runtime, le scanner de migrations, le vérificateur de catalogue et la revue humaine ; l'exploitation doit restreindre les rôles disposant de ces droits.
+
+En production, `DATABASE_RUNTIME_URL` est obligatoire et doit pointer vers un login membre de `eventpulse_app`. En développement uniquement, l'absence de cette variable provoque un fallback documenté sur `DATABASE_URL`.
+
+Les migrations sont versionnées et revues ; aucune migration destructive n'est exécutée automatiquement en production.
 
 ---
 
@@ -916,7 +962,7 @@ Les migrations seront versionnées et revues ; aucune migration destructive n'es
 | Réservation active unique | BR-EXH-003 |
 | `imports.idempotency_key` | BR-IMP-004, Q-06 |
 | `exports.expires_at` | BR-EXP-001/002, Q-14 |
-| `audit_logs` 11 champs | BR-AUD-003, PRD §18.3 |
+| `audit_logs` 12 champs (catégorie incluse) | BR-AUD-003, PRD §18.3 |
 | Soft delete / rétention | BR-DEL-001 à 004 |
 | 24 KPI | `KPI_DEFINITIONS.md` |
 | Isolation multi-org | BR-ORG-003, PRD §18.1 |

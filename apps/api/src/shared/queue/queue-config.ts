@@ -1,0 +1,57 @@
+import type { JobsOptions } from 'bullmq';
+
+export const QUEUE_NAMES = {
+  imports: 'imports',
+  exports: 'exports',
+  maintenance: 'maintenance',
+} as const;
+
+export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
+
+export const JOB_NAMES = {
+  importProcess: 'import.process',
+  exportGenerate: 'export.generate',
+  exportPurge: 'export.purge',
+  sessionCleanup: 'session.cleanup',
+  passwordResetCleanup: 'password-reset.cleanup',
+  importFilePurge: 'import-file.purge',
+} as const;
+
+export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];
+
+// WORKERS_ARCHITECTURE.md §7.1: 3 attempts, backoff 5 s / 30 s / 2 min.
+export const JOB_ATTEMPTS = 3;
+export const BACKOFF_DELAYS_MS = [5_000, 30_000, 120_000] as const;
+export const CUSTOM_BACKOFF_TYPE = 'eventpulse-backoff';
+
+export const IMPORT_JOB_TIMEOUT_MS = 15 * 60_000;
+export const EXPORT_JOB_TIMEOUT_MS = 10 * 60_000;
+export const MAINTENANCE_JOB_TIMEOUT_MS = 5 * 60_000;
+
+export const KEEP_LAST_COMPLETED_JOBS = 1_000;
+export const KEEP_FAILED_JOB_AGE_SECONDS = 7 * 24 * 60 * 60;
+
+export function queueJobOptions(): JobsOptions {
+  return {
+    attempts: JOB_ATTEMPTS,
+    backoff: { type: CUSTOM_BACKOFF_TYPE },
+    removeOnComplete: { count: KEEP_LAST_COMPLETED_JOBS },
+    removeOnFail: { age: KEEP_FAILED_JOB_AGE_SECONDS },
+  };
+}
+
+export function backoffDelayForAttempt(attemptsMade: number): number {
+  return (
+    BACKOFF_DELAYS_MS[attemptsMade - 1] ??
+    BACKOFF_DELAYS_MS[BACKOFF_DELAYS_MS.length - 1] ??
+    BACKOFF_DELAYS_MS[0] ??
+    5_000
+  );
+}
+
+export const MAINTENANCE_SCHEDULES = {
+  exportPurge: { every: 60 * 60_000 },
+  sessionCleanup: { every: 24 * 60 * 60_000 },
+  passwordResetCleanup: { every: 24 * 60 * 60_000 },
+  importFilePurge: { every: 24 * 60 * 60_000 },
+} as const;

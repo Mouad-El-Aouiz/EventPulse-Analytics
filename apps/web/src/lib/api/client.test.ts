@@ -406,6 +406,43 @@ describe('ApiClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('preserves the session when refresh is temporarily unavailable', async () => {
+    const onSessionExpired = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      if (String(input) === '/api/v1/auth/refresh') {
+        throw new TypeError('Failed to fetch');
+      }
+
+      return unauthorizedProblem();
+    });
+    const { client, tokenStore } = createTestClient(fetchMock, { onSessionExpired });
+    tokenStore.setAccessToken('expired-token');
+
+    const result = await client.refreshSessionResult();
+
+    expect(result.status).toBe('unavailable');
+    expect(tokenStore.getAccessToken()).toBe('expired-token');
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('reports a refused refresh and clears the memory token', async () => {
+    const onSessionExpired = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      problemResponse(401, {
+        title: 'Unauthorized',
+        code: 'AUTH_SESSION_REVOKED',
+      }),
+    );
+    const { client, tokenStore } = createTestClient(fetchMock, { onSessionExpired });
+    tokenStore.setAccessToken('expired-token');
+
+    const result = await client.refreshSessionResult();
+
+    expect(result.status).toBe('unauthenticated');
+    expect(tokenStore.getAccessToken()).toBeNull();
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects invalid JSON success responses without exposing the raw body', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response('not-json', {

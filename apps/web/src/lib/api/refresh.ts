@@ -3,6 +3,11 @@ export interface AccessTokenStore {
   setAccessToken(token: string | null): void;
 }
 
+export type RefreshSessionResult =
+  | { status: 'refreshed'; accessToken: string }
+  | { status: 'unauthenticated' }
+  | { status: 'unavailable'; error: unknown };
+
 export function createMemoryAccessTokenStore(): AccessTokenStore {
   let accessToken: string | null = null;
 

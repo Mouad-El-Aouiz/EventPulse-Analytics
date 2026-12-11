@@ -258,6 +258,8 @@ apps/web/
 | `/admin/audit` | Journal d'audit | App | O, A |
 | `*` | 404 | App/Public | — |
 
+La boîte de dialogue de fusion affiche les erreurs API dédiées aux check-ins, à l'historique financier, aux conflits d'inscription et aux modifications concurrentes. Ces contrôles ne remplacent pas les validations backend.
+
 ### 3.2 Gardes
 
 | Garde | Rôle |

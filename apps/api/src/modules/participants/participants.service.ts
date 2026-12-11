@@ -5,6 +5,7 @@ import { cursorInvalidError, decodeCursor, encodeCursor } from '../../shared/htt
 import { forbiddenError } from '../../shared/http/authorization.js';
 import type { RequestMetadata } from '../../shared/http/request-context.js';
 import type { PrismaUnitOfWork } from '../../shared/database/database-client.js';
+import { lockParticipants } from '../../shared/database/participant-lock.js';
 import type { AuditPort } from '../../shared/ports/audit.port.js';
 import type { Clock } from '../../shared/ports/clock.port.js';
 import type { ActorContext } from '../../shared/types/actor-context.js';
@@ -14,6 +15,9 @@ import {
   participantErasureBlockedError,
   participantEventRequiredError,
   participantMergeBlockedError,
+  participantMergeConcurrentModificationError,
+  participantMergeConflictError,
+  participantMergeFinancialHistoryError,
   participantMergeInvalidError,
   participantNotFoundError,
 } from './participants.errors.js';
@@ -127,13 +131,11 @@ export class ParticipantsService {
     participantId: string,
     body: UpdateParticipantBody,
   ): Promise<ParticipantView> {
-    await this.getScopedParticipant(actor, participantId);
-
-    const participant = await this.options.repository.update(
-      actor.organizationId,
-      participantId,
-      body,
-    );
+    const participant = await this.options.unitOfWork.run(async (tx) => {
+      await lockParticipants(tx, actor.organizationId, [participantId, participantId]);
+      await this.getScopedParticipant(actor, participantId);
+      return this.options.repository.update(actor.organizationId, participantId, body, tx);
+    });
 
     return toParticipantView(participant);
   }
@@ -143,10 +145,16 @@ export class ParticipantsService {
     participantId: string,
     metadata: RequestMetadata,
   ): Promise<void> {
-    await this.getScopedParticipant(actor, participantId);
+    await this.options.unitOfWork.run(async (tx) => {
+      await lockParticipants(tx, actor.organizationId, [participantId, participantId]);
+      await this.getScopedParticipant(actor, participantId);
 
-    await this.options.repository.update(actor.organizationId, participantId, {
-      deletedAt: this.options.clock.now(),
+      await this.options.repository.update(
+        actor.organizationId,
+        participantId,
+        { deletedAt: this.options.clock.now() },
+        tx,
+      );
     });
 
     await this.audit(actor, metadata, 'PARTICIPANT_DELETED', participantId);
@@ -157,64 +165,124 @@ export class ParticipantsService {
     body: MergeParticipantsBody,
     metadata: RequestMetadata,
   ): Promise<ParticipantView> {
-    const target = await this.options.unitOfWork.run(async (tx) => {
-      if (body.sourceParticipantId === body.targetParticipantId) {
-        throw participantMergeInvalidError('source and target must differ');
+    try {
+      const target = await this.options.unitOfWork.runSerializable(async (tx) => {
+        if (body.sourceParticipantId === body.targetParticipantId) {
+          throw participantMergeInvalidError('source and target must differ');
+        }
+
+        await lockParticipants(tx, actor.organizationId, [
+          body.sourceParticipantId,
+          body.targetParticipantId,
+        ]);
+
+        const source = await this.options.repository.findById(
+          actor.organizationId,
+          body.sourceParticipantId,
+          tx,
+        );
+        const targetParticipant = await this.options.repository.findById(
+          actor.organizationId,
+          body.targetParticipantId,
+          tx,
+        );
+
+        if (source === null || targetParticipant === null) {
+          throw participantNotFoundError();
+        }
+
+        this.assertMergeable(source);
+        this.assertMergeable(targetParticipant);
+
+        const [directCheckIns, indirectCheckIns] = await Promise.all([
+          this.options.repository.countCheckIns(actor.organizationId, source.id, tx),
+          this.options.repository.countIndirectCheckIns(actor.organizationId, source.id, tx),
+        ]);
+
+        if (directCheckIns > 0 || indirectCheckIns > 0) {
+          throw participantMergeBlockedError();
+        }
+
+        const [transactions, refunds] = await Promise.all([
+          this.options.repository.countIndirectFinancialReferences(
+            actor.organizationId,
+            source.id,
+            tx,
+          ),
+          this.options.repository.countIndirectRefundReferences(
+            actor.organizationId,
+            source.id,
+            tx,
+          ),
+        ]);
+
+        if (transactions > 0 || refunds > 0) {
+          throw participantMergeFinancialHistoryError();
+        }
+
+        await this.options.repository.lockSourceRegistrations(actor.organizationId, source.id, tx);
+
+        const registrationConflict = await this.options.repository.findTransferConflict(
+          actor.organizationId,
+          source.id,
+          targetParticipant.id,
+          tx,
+        );
+
+        if (registrationConflict) {
+          throw participantMergeConflictError();
+        }
+
+        await this.options.repository.moveRegistrations(
+          actor.organizationId,
+          source.id,
+          targetParticipant.id,
+          tx,
+        );
+        await this.options.repository.update(
+          actor.organizationId,
+          source.id,
+          {
+            mergedIntoParticipantId: targetParticipant.id,
+            deletedAt: this.options.clock.now(),
+          },
+          tx,
+        );
+
+        await this.options.audit.record(
+          {
+            organizationId: actor.organizationId,
+            actorUserId: actor.userId,
+            category: 'SENSITIVE_DATA',
+            actionType: 'PARTICIPANT_MERGED',
+            resourceType: 'participant',
+            resourceId: targetParticipant.id,
+            result: 'SUCCESS',
+            metadata: {
+              sourceParticipantId: body.sourceParticipantId,
+              targetParticipantId: body.targetParticipantId,
+            },
+            ipAddress: metadata.ipAddress,
+            userAgent: metadata.userAgent,
+          },
+          tx,
+        );
+
+        return targetParticipant;
+      });
+
+      return toParticipantView(target);
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: unknown }).code === 'P2034'
+      ) {
+        throw participantMergeConcurrentModificationError();
       }
-
-      const source = await this.options.repository.findById(
-        actor.organizationId,
-        body.sourceParticipantId,
-        tx,
-      );
-      const targetParticipant = await this.options.repository.findById(
-        actor.organizationId,
-        body.targetParticipantId,
-        tx,
-      );
-
-      if (source === null || targetParticipant === null) {
-        throw participantNotFoundError();
-      }
-
-      this.assertMergeable(source);
-      this.assertMergeable(targetParticipant);
-
-      const checkIns = await this.options.repository.countCheckIns(
-        actor.organizationId,
-        source.id,
-        tx,
-      );
-
-      if (checkIns > 0) {
-        throw participantMergeBlockedError();
-      }
-
-      await this.options.repository.moveRegistrations(
-        actor.organizationId,
-        source.id,
-        targetParticipant.id,
-        tx,
-      );
-      await this.options.repository.update(
-        actor.organizationId,
-        source.id,
-        {
-          mergedIntoParticipantId: targetParticipant.id,
-          deletedAt: this.options.clock.now(),
-        },
-        tx,
-      );
-
-      return targetParticipant;
-    });
-
-    await this.audit(actor, metadata, 'PARTICIPANT_MERGED', target.id, {
-      sourceParticipantId: body.sourceParticipantId,
-      targetParticipantId: body.targetParticipantId,
-    });
-
-    return toParticipantView(target);
+      throw error;
+    }
   }
 
   async anonymize(
@@ -222,18 +290,38 @@ export class ParticipantsService {
     participantId: string,
     metadata: RequestMetadata,
   ): Promise<ParticipantView> {
-    const participant = await this.getScopedParticipant(actor, participantId);
+    let shouldAudit = false;
+    const updated = await this.options.unitOfWork.run(async (tx) => {
+      await lockParticipants(tx, actor.organizationId, [participantId, participantId]);
+      const participant = await this.options.repository.findById(
+        actor.organizationId,
+        participantId,
+        tx,
+      );
 
-    if (participant.anonymizedAt !== null) {
-      return toParticipantView(participant);
-    }
+      if (participant === null) {
+        throw participantNotFoundError();
+      }
 
-    const updated = await this.options.repository.update(actor.organizationId, participantId, {
-      ...this.anonymizedFields(participantId),
-      anonymizedAt: this.options.clock.now(),
+      if (participant.anonymizedAt !== null) {
+        return participant;
+      }
+
+      shouldAudit = true;
+      return this.options.repository.update(
+        actor.organizationId,
+        participantId,
+        {
+          ...this.anonymizedFields(participantId),
+          anonymizedAt: this.options.clock.now(),
+        },
+        tx,
+      );
     });
 
-    await this.audit(actor, metadata, 'PARTICIPANT_ANONYMIZED', participantId);
+    if (shouldAudit) {
+      await this.audit(actor, metadata, 'PARTICIPANT_ANONYMIZED', participantId);
+    }
 
     return toParticipantView(updated);
   }
@@ -244,6 +332,7 @@ export class ParticipantsService {
     metadata: RequestMetadata,
   ): Promise<void> {
     const result = await this.options.unitOfWork.run(async (tx) => {
+      await lockParticipants(tx, actor.organizationId, [participantId, participantId]);
       const participant = await this.options.repository.findById(
         actor.organizationId,
         participantId,

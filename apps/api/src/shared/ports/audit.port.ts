@@ -1,4 +1,5 @@
 import type { AuditCategory, AuditResult } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 export interface AuditEvent {
   organizationId: string;
@@ -14,5 +15,5 @@ export interface AuditEvent {
 }
 
 export interface AuditPort {
-  record(event: AuditEvent): Promise<void>;
+  record(event: AuditEvent, tx?: Prisma.TransactionClient): Promise<void>;
 }

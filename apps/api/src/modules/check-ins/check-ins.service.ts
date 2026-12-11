@@ -4,6 +4,9 @@ import { recordAuditBestEffort } from '../../shared/audit/best-effort-audit.js';
 import { forbiddenError } from '../../shared/http/authorization.js';
 import { cursorInvalidError, decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import type { RequestMetadata } from '../../shared/http/request-context.js';
+import type { Prisma } from '@prisma/client';
+import type { PrismaUnitOfWork } from '../../shared/database/database-client.js';
+import { lockParticipant } from '../../shared/database/participant-lock.js';
 import type { AuditPort } from '../../shared/ports/audit.port.js';
 import type { Clock } from '../../shared/ports/clock.port.js';
 import type { ActorContext } from '../../shared/types/actor-context.js';
@@ -31,6 +34,7 @@ interface InvalidCheckInInput {
 
 export interface CheckInsServiceOptions {
   repository: CheckInsRepository;
+  unitOfWork?: PrismaUnitOfWork;
   audit: AuditPort;
   clock: Clock;
   logger: Logger;
@@ -114,10 +118,26 @@ export class CheckInsService {
     body: CreateCheckInBody,
     metadata: RequestMetadata,
   ): Promise<CheckInView> {
+    if (this.options.unitOfWork === undefined) {
+      return this.createWithTransaction(actor, body, metadata);
+    }
+
+    return this.options.unitOfWork.run(async (tx) => {
+      await lockParticipant(tx, actor.organizationId, body.participantId);
+      return this.createWithTransaction(actor, body, metadata, tx);
+    });
+  }
+
+  private async createWithTransaction(
+    actor: ActorContext,
+    body: CreateCheckInBody,
+    metadata: RequestMetadata,
+    tx?: Prisma.TransactionClient,
+  ): Promise<CheckInView> {
     const checkedInAt = body.checkedInAt ?? this.options.clock.now();
     const [participant, event] = await Promise.all([
-      this.options.repository.findParticipant(actor.organizationId, body.participantId),
-      this.options.repository.findEvent(actor.organizationId, body.eventId),
+      this.options.repository.findParticipant(actor.organizationId, body.participantId, tx),
+      this.options.repository.findEvent(actor.organizationId, body.eventId, tx),
     ]);
 
     if (event !== null) {
@@ -125,30 +145,41 @@ export class CheckInsService {
     }
 
     if (participant === null) {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'PARTICIPANT_NOT_FOUND',
-        eventId: event?.id ?? null,
-        participantId: null,
-        registrationId: null,
-        checkedInAt,
-        source: body.source,
-      });
+      return this.recordInvalid(
+        actor,
+        metadata,
+        {
+          reason: 'PARTICIPANT_NOT_FOUND',
+          eventId: event?.id ?? null,
+          participantId: null,
+          registrationId: null,
+          checkedInAt,
+          source: body.source,
+        },
+        tx,
+      );
     }
 
     if (event === null) {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'EVENT_NOT_FOUND',
-        eventId: null,
-        participantId: participant.id,
-        registrationId: null,
-        checkedInAt,
-        source: body.source,
-      });
+      return this.recordInvalid(
+        actor,
+        metadata,
+        {
+          reason: 'EVENT_NOT_FOUND',
+          eventId: null,
+          participantId: participant.id,
+          registrationId: null,
+          checkedInAt,
+          source: body.source,
+        },
+        tx,
+      );
     }
 
     const registration = await this.options.repository.findRegistration(
       actor.organizationId,
       body.registrationId,
+      tx,
     );
 
     if (
@@ -156,20 +187,26 @@ export class CheckInsService {
       registration.eventId !== event.id ||
       registration.participantId !== participant.id
     ) {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'REGISTRATION_NOT_FOUND',
-        eventId: event.id,
-        participantId: participant.id,
-        registrationId: null,
-        checkedInAt,
-        source: body.source,
-      });
+      return this.recordInvalid(
+        actor,
+        metadata,
+        {
+          reason: 'REGISTRATION_NOT_FOUND',
+          eventId: event.id,
+          participantId: participant.id,
+          registrationId: null,
+          checkedInAt,
+          source: body.source,
+        },
+        tx,
+      );
     }
 
     const hasValidCheckIn = await this.options.repository.hasValidCheckIn(
       actor.organizationId,
       event.id,
       participant.id,
+      tx,
     );
     const eligibility = evaluateCheckInEligibility({
       event,
@@ -179,35 +216,48 @@ export class CheckInsService {
     });
 
     if (eligibility.status === 'INVALID') {
-      return this.recordInvalid(actor, metadata, {
-        reason: eligibility.reason,
-        eventId: event.id,
-        participantId: participant.id,
-        registrationId: registration.id,
-        checkedInAt,
-        source: body.source,
-      });
+      return this.recordInvalid(
+        actor,
+        metadata,
+        {
+          reason: eligibility.reason,
+          eventId: event.id,
+          participantId: participant.id,
+          registrationId: registration.id,
+          checkedInAt,
+          source: body.source,
+        },
+        tx,
+      );
     }
 
-    const checkIn = await this.options.repository.createValid({
-      organizationId: actor.organizationId,
-      eventId: event.id,
-      participantId: participant.id,
-      registrationId: registration.id,
-      source: body.source,
-      checkedInAt,
-      createdByUserId: actor.userId,
-    });
-
-    if (checkIn === null) {
-      return this.recordInvalid(actor, metadata, {
-        reason: 'DUPLICATE',
+    const checkIn = await this.options.repository.createValid(
+      {
+        organizationId: actor.organizationId,
         eventId: event.id,
         participantId: participant.id,
         registrationId: registration.id,
-        checkedInAt,
         source: body.source,
-      });
+        checkedInAt,
+        createdByUserId: actor.userId,
+      },
+      tx,
+    );
+
+    if (checkIn === null) {
+      return this.recordInvalid(
+        actor,
+        metadata,
+        {
+          reason: 'DUPLICATE',
+          eventId: event.id,
+          participantId: participant.id,
+          registrationId: registration.id,
+          checkedInAt,
+          source: body.source,
+        },
+        tx,
+      );
     }
 
     await this.audit(actor, metadata, 'CHECK_IN_RECORDED', checkIn.id, 'SUCCESS', {
@@ -221,18 +271,22 @@ export class CheckInsService {
     actor: ActorContext,
     metadata: RequestMetadata,
     input: InvalidCheckInInput,
+    tx?: Prisma.TransactionClient,
   ): Promise<CheckInView> {
-    const checkIn = await this.options.repository.create({
-      organizationId: actor.organizationId,
-      eventId: input.eventId,
-      participantId: input.participantId,
-      registrationId: input.registrationId,
-      status: 'INVALID',
-      reason: input.reason,
-      source: input.source,
-      checkedInAt: input.checkedInAt,
-      createdByUserId: actor.userId,
-    });
+    const checkIn = await this.options.repository.create(
+      {
+        organizationId: actor.organizationId,
+        eventId: input.eventId,
+        participantId: input.participantId,
+        registrationId: input.registrationId,
+        status: 'INVALID',
+        reason: input.reason,
+        source: input.source,
+        checkedInAt: input.checkedInAt,
+        createdByUserId: actor.userId,
+      },
+      tx,
+    );
 
     await this.audit(actor, metadata, 'CHECK_IN_RECORDED', checkIn.id, 'FAILURE', {
       reason: input.reason,

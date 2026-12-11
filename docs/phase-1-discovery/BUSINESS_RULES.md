@@ -101,7 +101,8 @@
 ### BR-PAR-003 — Fusion manuelle
 - **Description :** regroupement de plusieurs participants en une identité conservée.
 - **Conditions :** OWNER/ADMIN uniquement ; sélection explicite des participants et de l'identité conservée.
-- **Contraintes :** fusion complète de toutes les références (inscriptions, check-ins, transactions) ; fusion partielle interdite ; fusion d'un participant anonymisé refusée ; opération auditée avec identifiants conservés et absorbés ; participants absorbés marqués fusionnés (soft delete).
+- **Contraintes :** source et cible actives, non supprimées, non anonymisées, non effacées et non déjà fusionnées ; aucun check-in `VALID` ou `INVALID` sur la source, directement ou via une inscription ; aucune transaction ou aucun remboursement lié indirectement aux inscriptions de la source ; transfert des seules inscriptions sans conflit pour le même événement et billet ; fusion d'un participant anonymisé refusée ; opération auditée avec identifiants conservés et absorbés ; participant absorbé marqué fusionné (soft delete).
+- **Historique cible :** les inscriptions, check-ins, transactions et remboursements existants de la cible restent inchangés.
 - **Cas limites :** fusion de participants appartenant à des organisations différentes impossible.
 - **Impact KPI :** les KPI historiques sont recalculés sur l'identité conservée ; aucune perte de référence.
 - **Source :** Q-02 (validée) + complément de cadrage.

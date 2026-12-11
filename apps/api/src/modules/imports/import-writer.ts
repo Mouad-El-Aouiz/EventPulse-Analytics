@@ -419,7 +419,7 @@ export class ImportWriter {
     const eligibility = evaluateCheckInEligibility({
       event: ctx.event,
       registrationStatus: registration.status,
-      hasValidCheckIn: false,
+      hasValidCheckIn: hasValid,
       checkedInAt: value.checkedInAt,
     });
 
@@ -442,40 +442,37 @@ export class ImportWriter {
       return { ok: true, outcome: 'INVALID_RECORDED' };
     }
 
-    if (hasValid) {
-      if (ctx.strategy === 'SKIP') {
-        return { ok: true, outcome: 'SKIPPED' };
-      }
-
-      if (ctx.strategy === 'ERROR') {
-        return rowError(
-          'email',
-          'DUPLICATE_CHECK_IN',
-          'A valid check-in already exists for this participant and event.',
-        );
-      }
-
-      return rowError(
-        'email',
-        'DUPLICATE_IMMUTABLE',
-        'Check-ins are append-only and cannot be updated.',
-      );
-    }
-
-    await this.deps.checkIns.create(
+    const created = await this.deps.checkIns.createValid(
       {
         organizationId: ctx.organizationId,
         eventId: ctx.event.id,
         participantId: resolved.participant.id,
         registrationId: registration.id,
-        status: 'VALID',
-        reason: null,
         source: 'CSV',
         checkedInAt: value.checkedInAt,
         createdByUserId: ctx.userId,
       },
       tx,
     );
+
+    if (created === null) {
+      await this.deps.checkIns.create(
+        {
+          organizationId: ctx.organizationId,
+          eventId: ctx.event.id,
+          participantId: resolved.participant.id,
+          registrationId: registration.id,
+          status: 'INVALID',
+          reason: 'DUPLICATE',
+          source: 'CSV',
+          checkedInAt: value.checkedInAt,
+          createdByUserId: ctx.userId,
+        },
+        tx,
+      );
+
+      return { ok: true, outcome: 'INVALID_RECORDED' };
+    }
 
     return { ok: true, outcome: 'CREATED' };
   }

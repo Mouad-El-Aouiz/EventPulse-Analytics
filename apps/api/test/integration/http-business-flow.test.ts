@@ -390,8 +390,20 @@ describe('Business integration flow', () => {
       .set(authorization(owner))
       .send({ eventId, participantId: participantAId, registrationId: registrationAId });
 
-    expect(duplicateCheckIn.status).toBe(409);
-    expect(duplicateCheckIn.body.code).toBe('CHK_DUPLICATE');
+    expect(duplicateCheckIn.status).toBe(201);
+    expect(duplicateCheckIn.body.data).toMatchObject({
+      eventId,
+      participantId: participantAId,
+      registrationId: registrationAId,
+      status: 'INVALID',
+      reason: 'DUPLICATE',
+    });
+    expect(duplicateCheckIn.body.data.id).not.toBe(flow.checkInId);
+
+    const persistedCheckIn = await client.checkIn.findUniqueOrThrow({
+      where: { id: flow.checkInId },
+    });
+    expect(persistedCheckIn).toMatchObject({ status: 'VALID', reason: null });
 
     const mutated = await request(app)
       .patch(`/api/v1/check-ins/${flow.checkInId}`)
@@ -836,12 +848,21 @@ describe('Module integrity edge cases', () => {
       request(app).post('/api/v1/check-ins').set(authorization(owner)).send(payload),
     ]);
 
-    expect([first.status, second.status].sort()).toEqual([201, 409]);
+    expect([first.status, second.status]).toEqual([201, 201]);
+
+    const outcomes = [first, second]
+      .map((response) => `${response.body.data.status}:${response.body.data.reason}`)
+      .sort();
+    expect(outcomes).toEqual(['INVALID:DUPLICATE', 'VALID:null']);
 
     const validCheckIns = await client.checkIn.count({
       where: { eventId, participantId: participant, status: 'VALID' },
     });
+    const duplicateCheckIns = await client.checkIn.count({
+      where: { eventId, participantId: participant, status: 'INVALID', reason: 'DUPLICATE' },
+    });
 
     expect(validCheckIns).toBe(1);
+    expect(duplicateCheckIns).toBe(1);
   });
 });

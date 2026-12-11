@@ -190,7 +190,7 @@ Format unique Problem Details :
 | 500 | Erreur interne |
 | 503 | Dépendance indisponible |
 
-**Codes métier stables :** chaque erreur expose un `code` lisible par le client (`EVT_INVALID_TRANSITION`, `CHK_DUPLICATE`, `PAY_REFUND_EXCEEDS_AMOUNT`, `IMP_DUPLICATE`, `EXP_EXPIRED`, etc.). Ils sont documentés dans OpenAPI.
+**Codes métier stables :** chaque erreur expose un `code` lisible par le client (`EVT_INVALID_TRANSITION`, `CHK_EVENT_REQUIRED`, `PAY_REFUND_EXCEEDS_AMOUNT`, `IMP_DUPLICATE`, `EXP_EXPIRED`, etc.). Ils sont documentés dans OpenAPI.
 
 ---
 
@@ -422,7 +422,7 @@ Format unique Problem Details :
 - Aucun `PUT`, `PATCH` ni `DELETE` : la table est append-only.
 - Une correction est une **nouvelle opération** via `POST /check-ins`.
 - La réponse expose `status` (`VALID`/`INVALID`) et `reason` si invalide.
-- Un check-in `VALID` en doublon renvoie 409 `CHK_DUPLICATE`.
+- Une nouvelle tentative pour un participant déjà couvert par un check-in `VALID` est **enregistrée** comme une nouvelle ligne `INVALID` avec `reason=DUPLICATE` et renvoyée en `201` ; le check-in `VALID` d'origine reste inchangé et la présence n'est pas recomptée (BR-CHK-005, KPI-CHK-004).
 - Un check-in hors fenêtre est **enregistré** en `INVALID` avec `reason=OUTSIDE_WINDOW` si la politique de saisie le permet ; le refus sec n'est pas la seule issue.
 - `eventId` obligatoire pour EVENT_MANAGER.
 - Les agrégats de présence passent par `/analytics/*`.
@@ -712,7 +712,7 @@ Légende : `✓` autorisé, `—` interdit, `◐` restreint (portée assignée, 
 | Import | Hash déterministe serveur + `Idempotency-Key` optionnel ; unicité `(organizationId, idempotencyKey)` |
 | Export | `Idempotency-Key` optionnel ; vérification d'un job identique en cours |
 | Transaction | Contrainte d'unicité par inscription/réservation ; 409 en cas de doublon |
-| Check-in | Index partiel VALID ; 409 en cas de doublon |
+| Check-in | Index partiel VALID + insert atomique `ON CONFLICT DO NOTHING` ; le perdant est enregistré en `INVALID` (`DUPLICATE`) avec `201` |
 | Réservation de stand | Index partiel ACTIVE ; 409 en cas de course |
 | Remboursement | Verrou de ligne + plafond ; 422 si dépassement |
 

@@ -1,9 +1,9 @@
+import { Prisma } from '@prisma/client';
 import type {
   CheckInReason,
   CheckInSource,
   Event,
   Participant,
-  Prisma,
   PrismaClient,
   Registration,
 } from '@prisma/client';
@@ -154,6 +154,47 @@ export class CheckInsRepository {
     });
 
     return count > 0;
+  }
+
+  // Atomic insert guarded by the partial unique index. Returns null when a
+  // concurrent transaction already created the VALID check-in, which the
+  // caller records as an INVALID/DUPLICATE attempt instead of failing.
+  async createValid(
+    data: Omit<CheckInCreateData, 'status' | 'reason'>,
+    tx: DatabaseClient = this.client,
+  ): Promise<CheckInRecord | null> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      INSERT INTO "check_ins" (
+        "organization_id",
+        "event_id",
+        "participant_id",
+        "registration_id",
+        "status",
+        "reason",
+        "source",
+        "checked_in_at",
+        "created_by_user_id"
+      )
+      VALUES (
+        ${data.organizationId}::uuid,
+        ${data.eventId}::uuid,
+        ${data.participantId}::uuid,
+        ${data.registrationId}::uuid,
+        'VALID',
+        NULL,
+        ${data.source}::"check_in_source",
+        ${data.checkedInAt}::timestamptz(3),
+        ${data.createdByUserId}::uuid
+      )
+      ON CONFLICT ("organization_id", "event_id", "participant_id")
+        WHERE "status" = 'VALID'
+      DO NOTHING
+      RETURNING "id"
+    `);
+
+    const inserted = rows[0];
+
+    return inserted === undefined ? null : this.findById(data.organizationId, inserted.id, tx);
   }
 
   create(data: CheckInCreateData, tx: DatabaseClient = this.client): Promise<CheckInRecord> {

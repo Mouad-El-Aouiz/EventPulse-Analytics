@@ -10,11 +10,7 @@ import type { ActorContext } from '../../shared/types/actor-context.js';
 import { eventNotFoundError } from '../events/events.errors.js';
 import type { Page } from '../events/events.service.js';
 import { evaluateCheckInEligibility } from './check-in-policy.js';
-import {
-  checkInDuplicateError,
-  checkInEventRequiredError,
-  checkInNotFoundError,
-} from './check-ins.errors.js';
+import { checkInEventRequiredError, checkInNotFoundError } from './check-ins.errors.js';
 import type { CheckInsRepository } from './check-ins.repository.js';
 import type { CheckInListQuery, CreateCheckInBody } from './check-ins.schemas.js';
 import {
@@ -45,15 +41,6 @@ function parseSort(value: string): CheckInSort {
   const field = (direction === 'desc' ? value.slice(1) : value) as CheckInSort['field'];
 
   return { field, direction };
-}
-
-function isErrorWithCode(error: unknown, code: string): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === code
-  );
 }
 
 export class CheckInsService {
@@ -179,10 +166,15 @@ export class CheckInsService {
       });
     }
 
+    const hasValidCheckIn = await this.options.repository.hasValidCheckIn(
+      actor.organizationId,
+      event.id,
+      participant.id,
+    );
     const eligibility = evaluateCheckInEligibility({
       event,
       registrationStatus: registration.status,
-      hasValidCheckIn: false,
+      hasValidCheckIn,
       checkedInAt,
     });
 
@@ -197,38 +189,25 @@ export class CheckInsService {
       });
     }
 
-    if (
-      await this.options.repository.hasValidCheckIn(actor.organizationId, event.id, participant.id)
-    ) {
-      await this.audit(actor, metadata, 'CHECK_IN_REJECTED', registration.id, 'FAILURE', {
+    const checkIn = await this.options.repository.createValid({
+      organizationId: actor.organizationId,
+      eventId: event.id,
+      participantId: participant.id,
+      registrationId: registration.id,
+      source: body.source,
+      checkedInAt,
+      createdByUserId: actor.userId,
+    });
+
+    if (checkIn === null) {
+      return this.recordInvalid(actor, metadata, {
         reason: 'DUPLICATE',
-      });
-      throw checkInDuplicateError();
-    }
-
-    let checkIn: CheckInRecord;
-
-    try {
-      checkIn = await this.options.repository.create({
-        organizationId: actor.organizationId,
         eventId: event.id,
         participantId: participant.id,
         registrationId: registration.id,
-        status: 'VALID',
-        reason: null,
-        source: body.source,
         checkedInAt,
-        createdByUserId: actor.userId,
+        source: body.source,
       });
-    } catch (error) {
-      if (isErrorWithCode(error, 'P2002')) {
-        await this.audit(actor, metadata, 'CHECK_IN_REJECTED', registration.id, 'FAILURE', {
-          reason: 'DUPLICATE',
-        });
-        throw checkInDuplicateError();
-      }
-
-      throw error;
     }
 
     await this.audit(actor, metadata, 'CHECK_IN_RECORDED', checkIn.id, 'SUCCESS', {

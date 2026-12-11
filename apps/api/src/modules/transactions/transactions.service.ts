@@ -14,6 +14,7 @@ import type { AuditPort } from '../../shared/ports/audit.port.js';
 import type { Clock } from '../../shared/ports/clock.port.js';
 import type { ActorContext } from '../../shared/types/actor-context.js';
 import type { PrismaUnitOfWork } from '../../shared/database/database-client.js';
+import { lockParticipant } from '../../shared/database/participant-lock.js';
 import { eventNotFoundError } from '../events/events.errors.js';
 import type { Page } from '../events/events.service.js';
 import { toRefundView, type RefundRecord, type RefundView } from '../refunds/refunds.types.js';
@@ -127,6 +128,8 @@ export class TransactionsService {
 
     this.assertEventManagerScope(actor, event.managerMembershipId);
 
+    let registrationParticipantId: string | null = null;
+
     if (body.type === 'TICKET') {
       if (body.registrationId === undefined || body.boothReservationId !== undefined) {
         throw transactionReferenceError();
@@ -140,6 +143,7 @@ export class TransactionsService {
       if (registration === null || registration.eventId !== body.eventId) {
         throw transactionReferenceError();
       }
+      registrationParticipantId = registration.participantId;
 
       if (
         await this.options.repository.ticketTransactionExists(
@@ -176,13 +180,22 @@ export class TransactionsService {
     let transaction: TransactionRecord;
 
     try {
-      transaction = await this.options.repository.create({
-        organizationId: actor.organizationId,
-        eventId: body.eventId,
-        type: body.type,
-        amount: normalizeMoney(body.amount),
-        registrationId: body.registrationId,
-        boothReservationId: body.boothReservationId,
+      transaction = await this.options.unitOfWork.run(async (tx) => {
+        if (registrationParticipantId !== null) {
+          await lockParticipant(tx, actor.organizationId, registrationParticipantId);
+        }
+
+        return this.options.repository.create(
+          {
+            organizationId: actor.organizationId,
+            eventId: body.eventId,
+            type: body.type,
+            amount: normalizeMoney(body.amount),
+            registrationId: body.registrationId,
+            boothReservationId: body.boothReservationId,
+          },
+          tx,
+        );
       });
     } catch (error) {
       if (isErrorWithCode(error, 'P2002')) {
@@ -278,6 +291,10 @@ export class TransactionsService {
 
         if (locked === null) {
           throw transactionNotFoundError();
+        }
+
+        if (locked.participantId !== null) {
+          await lockParticipant(tx, actor.organizationId, locked.participantId);
         }
 
         if (locked.status !== 'PAID' && locked.status !== 'PARTIALLY_REFUNDED') {

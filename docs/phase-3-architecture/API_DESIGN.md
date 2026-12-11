@@ -349,6 +349,9 @@ Format unique Problem Details :
 
 - ANALYST et VIEWER n'ont **aucun** accès aux participants nominatifs. Les agrégats passent par `/analytics/*`.
 - La fusion exige une confirmation explicite (`sourceParticipantId`, `targetParticipantId`, `confirm=true`).
+- La source ne doit avoir aucun check-in `VALID` ou `INVALID`, aucune transaction ni aucun remboursement lié à ses inscriptions.
+- Les inscriptions sont transférées uniquement lorsqu'elles ne sont pas en conflit avec une inscription active de la cible pour le même événement et billet.
+- Les conflits renvoient `409 PARTICIPANT_MERGE_REGISTRATION_CONFLICT`, les historiques financiers `409 PARTICIPANT_MERGE_FINANCIAL_HISTORY`, les check-ins `409 PARTICIPANT_MERGE_BLOCKED` et les modifications concurrentes `409 PARTICIPANT_MERGE_CONCURRENT_MODIFICATION`.
 - L'anonymisation est irréversible et auditée.
 - L'effacement définitif est refusé (`409 PARTICIPANT_ERASURE_BLOCKED`) si le participant est lié à une transaction ou un remboursement ; les agrégats comptables sont toujours conservés. Sans référence métier, la ligne est supprimée ; sinon les PII sont purgées et l'identifiant technique est conservé (`erased_at`).
 - L'email n'est pas unique ; aucun endpoint ne recherche « le » participant par email sans identifiant.

@@ -915,6 +915,8 @@ L'anonymisation d'un participant est une écriture applicative auditée, pas une
 
 Les migrations sont **additives à l'exception des cinq remplacements de FK 2 colonnes par des FK 3 colonnes** dans `20261122101000_event_integrity_constraints`. Ces `DROP CONSTRAINT` sont volontaires, limités et couverts par des directives `-- integrity-guard: allow DROP CONSTRAINT <nom>` ; aucune autre migration existante n'a été réécrite et aucune protection n'a été retirée sans remplacement équivalent ou supérieur.
 
+La fusion reste un mécanisme applicatif sur les relations `mergedIntoParticipantId` et `registrations.participantId`; aucune nouvelle migration de données n'est requise pour les restrictions Option A.
+
 ### 9.3 Compatibilité
 
 - **Ajout d'enum :** `ALTER TYPE ... ADD VALUE` uniquement.

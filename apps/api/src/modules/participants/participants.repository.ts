@@ -228,6 +228,19 @@ export class ParticipantsRepository {
     return tx.checkIn.count({ where: { organizationId, participantId } });
   }
 
+  countIndirectCheckIns(
+    organizationId: string,
+    participantId: string,
+    tx: DatabaseClient = this.client,
+  ): Promise<number> {
+    return tx.checkIn.count({
+      where: {
+        organizationId,
+        registration: { is: { participantId } },
+      },
+    });
+  }
+
   countRegistrations(
     organizationId: string,
     participantId: string,
@@ -247,6 +260,81 @@ export class ParticipantsRepository {
         registration: { is: { participantId } },
       },
     });
+  }
+
+  countIndirectFinancialReferences(
+    organizationId: string,
+    participantId: string,
+    tx: DatabaseClient = this.client,
+  ): Promise<number> {
+    return tx.transaction.count({
+      where: {
+        organizationId,
+        registration: { is: { participantId } },
+      },
+    });
+  }
+
+  countIndirectRefundReferences(
+    organizationId: string,
+    participantId: string,
+    tx: DatabaseClient = this.client,
+  ): Promise<number> {
+    return tx.refund.count({
+      where: {
+        organizationId,
+        transaction: { is: { registration: { is: { participantId } } } },
+      },
+    });
+  }
+
+  async findTransferConflict(
+    organizationId: string,
+    sourceParticipantId: string,
+    targetParticipantId: string,
+    tx: DatabaseClient = this.client,
+  ): Promise<boolean> {
+    const [sourceRegistrations, targetRegistrations] = await Promise.all([
+      tx.registration.findMany({
+        where: {
+          organizationId,
+          participantId: sourceParticipantId,
+          deletedAt: null,
+          status: { not: 'CANCELLED' },
+        },
+        select: { eventId: true, ticketId: true },
+      }),
+      tx.registration.findMany({
+        where: {
+          organizationId,
+          participantId: targetParticipantId,
+          deletedAt: null,
+          status: { not: 'CANCELLED' },
+        },
+        select: { eventId: true, ticketId: true },
+      }),
+    ]);
+
+    return sourceRegistrations.some((source) =>
+      targetRegistrations.some(
+        (target) => target.eventId === source.eventId && target.ticketId === source.ticketId,
+      ),
+    );
+  }
+
+  lockSourceRegistrations(
+    organizationId: string,
+    sourceParticipantId: string,
+    tx: DatabaseClient = this.client,
+  ): Promise<Array<{ id: string }>> {
+    return tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "registrations"
+      WHERE "organization_id" = ${organizationId}::uuid
+        AND "participant_id" = ${sourceParticipantId}::uuid
+        AND "deleted_at" IS NULL
+      FOR UPDATE
+    `;
   }
 
   countMergedParticipants(

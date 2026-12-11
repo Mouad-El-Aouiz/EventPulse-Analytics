@@ -256,6 +256,8 @@ Règles :
 | Services | `ParticipantService`, `ParticipantMergeService`, `RegistrationService`, `RegistrationImportHandler` |
 | Dépendances autorisées | `events.facade`, `finance.facade` (paiement associé), `checkins.facade` (blocage de suppression), `audit.port` |
 | Dépendances interdites | `analytics`, `reporting`, `exhibitors` |
+
+La fusion utilise une transaction sérialisable, des verrouillages participant/inscription déterministes, un prévol check-in/transaction/remboursement et un audit transactionnel. Les check-ins, inscriptions, transactions, remboursements et opérations participant acquièrent des verrouillages compatibles avant leur mutation.
 | Interface publique | `AttendeesFacade.getRegistration`, `countByEvent`, `existsPaidRegistration`, `importRows` |
 
 **Règles portées :** statuts d'inscription, transitions, email non unique, source d'inscription, fusion manuelle, anonymisation, effacement définitif conditionnel, suppression conditionnelle.

@@ -64,7 +64,18 @@ export function ParticipantMergeDialog({
       notifySuccess('Les participants ont été fusionnés.');
       onMerged(target.id);
     } catch (mergeError) {
-      setError(getApiErrorMessage(mergeError, 'La fusion n’a pas pu être réalisée.'));
+      setError(
+        getApiErrorMessage(mergeError, 'La fusion n’a pas pu être réalisée.', {
+          PARTICIPANT_MERGE_BLOCKED:
+            'La fusion est refusée : le participant source possède au moins un check-in.',
+          PARTICIPANT_MERGE_FINANCIAL_HISTORY:
+            'La fusion est refusée : le participant source possède un historique financier.',
+          PARTICIPANT_MERGE_REGISTRATION_CONFLICT:
+            'La fusion est refusée : une inscription du participant source est en conflit avec une inscription du participant cible.',
+          PARTICIPANT_MERGE_CONCURRENT_MODIFICATION:
+            'La fusion a été interrompue par une modification concurrente. Veuillez réessayer.',
+        }),
+      );
     }
   }
 

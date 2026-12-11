@@ -265,6 +265,7 @@ Titre de page + badge de statut + actions principales
 - Participant sans inscription : Empty State par onglet.
 - Participant anonymisé : bandeau, données nominatives remplacées, historique conservé.
 - Fusion : redirection vers la fiche fusionnée.
+- La fusion affiche un message explicite si la source possède des check-ins, un historique financier ou une inscription en conflit avec la cible.
 
 ---
 

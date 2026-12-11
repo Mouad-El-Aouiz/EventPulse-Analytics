@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { AuditEvent, AuditPort } from '../../shared/ports/audit.port.js';
 
 const MAX_METADATA_BYTES = 8192;
@@ -42,8 +42,8 @@ function boundedMetadata(metadata: Record<string, unknown> | undefined): Record<
 export class PrismaAuditWriter implements AuditPort {
   constructor(private readonly client: PrismaClient) {}
 
-  async record(event: AuditEvent): Promise<void> {
-    await this.client.auditLog.create({
+  async record(event: AuditEvent, tx?: Prisma.TransactionClient): Promise<void> {
+    await (tx ?? this.client).auditLog.create({
       data: {
         organizationId: event.organizationId,
         category: event.category,

@@ -39,6 +39,7 @@ export interface LockedTransaction {
   id: string;
   status: TransactionStatus;
   amount: string;
+  participantId: string | null;
 }
 
 function cursorWhere(
@@ -245,13 +246,17 @@ export class TransactionsRepository {
     transactionId: string,
   ): Promise<LockedTransaction | null> {
     const rows = await tx.$queryRaw<
-      Array<{ id: string; status: TransactionStatus; amount: string }>
+      Array<{ id: string; status: TransactionStatus; amount: string; participantId: string | null }>
     >`
-      SELECT "id", "status", "amount"::text AS "amount"
-      FROM "transactions"
-      WHERE "organization_id" = ${organizationId}::uuid
-        AND "id" = ${transactionId}::uuid
-      FOR UPDATE
+      SELECT t."id", t."status", t."amount"::text AS "amount",
+             r."participant_id" AS "participantId"
+      FROM "transactions" t
+      LEFT JOIN "registrations" r
+        ON r."organization_id" = t."organization_id"
+       AND r."id" = t."registration_id"
+      WHERE t."organization_id" = ${organizationId}::uuid
+        AND t."id" = ${transactionId}::uuid
+      FOR UPDATE OF t
     `;
 
     return rows[0] ?? null;

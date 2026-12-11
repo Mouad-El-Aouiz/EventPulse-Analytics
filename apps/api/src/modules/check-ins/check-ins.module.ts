@@ -1,6 +1,7 @@
 import { logger } from '../../config/logger.js';
 import { getPrismaClient } from '../../database/prisma.js';
 import { getSharedAuthRuntime, type SharedAuthRuntime } from '../auth/auth.module.js';
+import { PrismaUnitOfWork } from '../../shared/database/database-client.js';
 import { CheckInsController } from './check-ins.controller.js';
 import { CheckInsRepository } from './check-ins.repository.js';
 import { createCheckInsRouter } from './check-ins.routes.js';
@@ -15,6 +16,7 @@ export function createCheckInsModule(
 ): CheckInsModule {
   const service = new CheckInsService({
     repository: new CheckInsRepository(getPrismaClient()),
+    unitOfWork: new PrismaUnitOfWork(getPrismaClient()),
     audit: auth.audit,
     clock: auth.clock,
     logger,

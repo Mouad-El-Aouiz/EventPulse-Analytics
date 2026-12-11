@@ -681,7 +681,6 @@ describe('organizations integration', () => {
       await expect(
         client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
       ).resolves.toMatchObject({ status: 'REVOKED' });
-      await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
     });
 
     it('rejects API key revocation after demotion commits first', async () => {
@@ -713,9 +712,6 @@ describe('organizations integration', () => {
       await expect(
         client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
       ).resolves.toMatchObject({ status: 'ACTIVE' });
-      await expect(harness.apiKeys.validate(created.secret)).resolves.toMatchObject({
-        organizationId: tenant.organization.id,
-      });
     });
 
     it('lets API key rotation finish before demotion when it acquires the organization lock first', async () => {
@@ -749,7 +745,6 @@ describe('organizations integration', () => {
           where: { organizationId: tenant.organization.id, status: 'ACTIVE' },
         }),
       ).toBe(1);
-      await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
     });
 
     it('rejects API key rotation after demotion commits first', async () => {
@@ -784,9 +779,6 @@ describe('organizations integration', () => {
       expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
         1,
       );
-      await expect(harness.apiKeys.validate(created.secret)).resolves.toMatchObject({
-        organizationId: tenant.organization.id,
-      });
     });
   });
 
@@ -992,13 +984,7 @@ describe('organizations integration', () => {
     expect(stored.keyHash).not.toContain(created.secret);
     expect(list[0]).not.toHaveProperty('secret');
 
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toMatchObject({
-      organizationId: tenant.organization.id,
-      scopes: ['ingestion:write'],
-    });
-
     await harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA);
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
 
     const otherTenant = await createTenant(client);
     await expect(
@@ -1362,10 +1348,6 @@ describe('organizations integration', () => {
     expect(rotated.replacedKeyId).toBe(created.id);
     expect(rotated.scopes).toEqual(['ingestion:write']);
     expect(rotated.expiresAt).toEqual(expiresAt);
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
-    await expect(harness.apiKeys.validate(rotated.secret)).resolves.toMatchObject({
-      organizationId: tenant.organization.id,
-    });
     await expect(
       client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
     ).resolves.toMatchObject({ status: 'REVOKED' });
@@ -1403,7 +1385,6 @@ describe('organizations integration', () => {
     });
     expect(keys).toHaveLength(2);
     expect(keys.filter((key) => key.status === 'ACTIVE')).toHaveLength(1);
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
   });
 
   it('creates independent keys concurrently', async () => {
@@ -1431,80 +1412,6 @@ describe('organizations integration', () => {
     expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
       2,
     );
-    await expect(harness.apiKeys.validate(results[0]!.secret)).resolves.toMatchObject({
-      organizationId: tenant.organization.id,
-    });
-    await expect(harness.apiKeys.validate(results[1]!.secret)).resolves.toMatchObject({
-      organizationId: tenant.organization.id,
-    });
-  });
-
-  it('never validates a key after a concurrent revocation commits', async () => {
-    const tenant = await createTenant(client);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Revoked concurrently', scopes: ['ingestion:write'] },
-      METADATA,
-    );
-    const gate = startGate(2);
-
-    const [validation, revocation] = await Promise.all([
-      gate(() => harness.apiKeys.validate(created.secret)),
-      gate(() => harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA)),
-    ]);
-
-    expect(revocation).toBeUndefined();
-    if (validation === null) {
-      // Revocation reached its conditional update first; validation returns no principal.
-    } else {
-      expect(validation).toEqual({
-        apiKeyId: created.id,
-        organizationId: tenant.organization.id,
-        scopes: ['ingestion:write'],
-      });
-    }
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
-    await expect(
-      client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-    ).resolves.toMatchObject({ status: 'REVOKED' });
-  });
-
-  it('returns the full principal when validation happens before revocation', async () => {
-    const tenant = await createTenant(client);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Validation first', scopes: ['ingestion:write'] },
-      METADATA,
-    );
-
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toEqual({
-      apiKeyId: created.id,
-      organizationId: tenant.organization.id,
-      scopes: ['ingestion:write'],
-    });
-
-    await harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA);
-
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
-    await expect(
-      client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-    ).resolves.toMatchObject({ status: 'REVOKED' });
-  });
-
-  it('never returns a principal when validation happens after revocation', async () => {
-    const tenant = await createTenant(client);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Revocation first', scopes: ['ingestion:write'] },
-      METADATA,
-    );
-
-    await harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA);
-
-    await expect(harness.apiKeys.validate(created.secret)).resolves.toBeNull();
-    await expect(
-      client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-    ).resolves.toMatchObject({ status: 'REVOKED', revokedAt: expect.any(Date) });
   });
 
   it('serializes two concurrent revocations and audits only one change', async () => {
@@ -1536,7 +1443,7 @@ describe('organizations integration', () => {
     ).toBe(1);
   });
 
-  it('rejects an expiry in the past and refuses an already expired key', async () => {
+  it('rejects an expiry in the past', async () => {
     const tenant = await createTenant(client);
 
     await expect(
@@ -1550,21 +1457,6 @@ describe('organizations integration', () => {
         METADATA,
       ),
     ).rejects.toMatchObject({ statusCode: 400, code: 'API_KEY_EXPIRY_INVALID' });
-
-    const rawKey = `epk_${randomBytes(6).toString('hex')}_${randomBytes(32).toString('hex')}`;
-    await client.apiKey.create({
-      data: {
-        organizationId: tenant.organization.id,
-        name: 'Long expired',
-        keyPrefix: rawKey.slice(0, 16),
-        keyHash: hashTokenWithPepper(rawKey, API_KEY_PEPPER),
-        scopes: ['ingestion:write'],
-        createdByUserId: tenant.user.id,
-        expiresAt: new Date(Date.now() - 60_000),
-      },
-    });
-
-    await expect(harness.apiKeys.validate(rawKey)).resolves.toBeNull();
   });
 
   it('authorizes administrative writes from the membership stored in the database, not the token hint', async () => {

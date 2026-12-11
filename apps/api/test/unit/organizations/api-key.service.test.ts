@@ -45,11 +45,9 @@ function createHarness(actorRole: ActorContext['role'] = 'OWNER') {
   const apiKeys = {
     list: vi.fn(),
     findById: vi.fn(),
-    findByHash: vi.fn(),
     lockById: vi.fn().mockResolvedValue(undefined),
     create: vi.fn(),
     revoke: vi.fn(),
-    touchLastUsed: vi.fn().mockResolvedValue(1),
   };
   const memberships = {
     findById: vi.fn().mockResolvedValue({
@@ -159,50 +157,6 @@ describe('ApiKeyService', () => {
 
     expect(created.secret).toBeDefined();
     expect(harness.logger.error).toHaveBeenCalled();
-  });
-
-  it('rejects a revoked key and does not touch last use', async () => {
-    const harness = createHarness();
-    harness.apiKeys.findByHash.mockResolvedValue(apiKey({ status: 'REVOKED' }));
-
-    await expect(harness.service.validate('raw-key')).resolves.toBeNull();
-    expect(harness.apiKeys.touchLastUsed).not.toHaveBeenCalled();
-  });
-
-  it('rejects an expired key', async () => {
-    const harness = createHarness();
-    harness.apiKeys.findByHash.mockResolvedValue(
-      apiKey({ expiresAt: new Date('2026-05-01T00:00:00Z') }),
-    );
-
-    await expect(harness.service.validate('raw-key')).resolves.toBeNull();
-  });
-
-  it('rejects a key without ingestion:write', async () => {
-    const harness = createHarness();
-    harness.apiKeys.findByHash.mockResolvedValue(apiKey({ scopes: [] }));
-
-    await expect(harness.service.validate('raw-key')).resolves.toBeNull();
-  });
-
-  it('validates an active key and updates last use', async () => {
-    const harness = createHarness();
-    harness.apiKeys.findByHash.mockResolvedValue(apiKey());
-
-    await expect(harness.service.validate('raw-key')).resolves.toEqual({
-      apiKeyId: 'key-1',
-      organizationId: 'org-1',
-      scopes: ['ingestion:write'],
-    });
-    expect(harness.apiKeys.touchLastUsed).toHaveBeenCalledWith('org-1', 'key-1', NOW);
-  });
-
-  it('rejects a key that was revoked between lookup and last-use update', async () => {
-    const harness = createHarness();
-    harness.apiKeys.findByHash.mockResolvedValue(apiKey());
-    harness.apiKeys.touchLastUsed.mockResolvedValue(0);
-
-    await expect(harness.service.validate('raw-key')).resolves.toBeNull();
   });
 
   it('creates a key with a future expiry and rejects a past expiry', async () => {

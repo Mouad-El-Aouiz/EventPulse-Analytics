@@ -92,7 +92,7 @@ Ce rapport clôt la Phase 3. Il vérifie :
 | 3 | Événements & billets | Must | `events` | events, tickets | `/events/*`, écrans Événements |
 | 4 | Participants | Must | `attendees` | participants | `/participants/*` |
 | 5 | Inscriptions | Must | `attendees` | registrations | `/registrations/*` |
-| 6 | Ingestion | Must (Excel Should) | `ingestion` | imports, api_keys | `/imports/*`, `/ingestion/*`, `/ingestion` |
+| 6 | Imports | Must (Excel Should) | `imports` | imports | `/imports/*`, `/ingestion/*`, `/ingestion` |
 | 7 | Paiements & remboursements | Must | `finance` | transactions, refunds | `/transactions/*`, `/refunds/*`, `/payments` |
 | 8 | Check-ins | Must | `checkins` | check_ins | `/check-ins/*` |
 | 9 | Exposants & stands | Must | `exhibitors` | exhibitors, booths, booth_reservations | `/exhibitors/*`, `/events/{id}/booths` |
@@ -261,7 +261,7 @@ Ce rapport clôt la Phase 3. Il vérifie :
 | P-03 | Statut `ARCHIVED` absent de la première modélisation | Haute | Ajouté aux enums, transitions, analytique et tests | Corrigé |
 | P-04 | Enums initialement approximatifs (types d'événement, sources, statuts, motifs, catégories, rapports) | Haute | Alignement strict sur `BUSINESS_RULES.md` et le PRD | Corrigé |
 | P-05 | Hash d'idempotence incluant à tort l'événement et la stratégie | Haute | Remplacé par contenu + organisation + type + version de schéma, sans timestamp | Corrigé |
-| P-06 | Endpoint machine `/ingestion/participants` non autorisé | Haute | Supprimé ; remplacé par `/ingestion/payments` ; payloads limités à inscriptions, check-ins et paiements | Corrigé |
+| P-06 | Endpoint machine `/ingestion/participants` | Haute | La fonctionnalité machine est hors périmètre V1 | Corrigé |
 | P-07 | Pagination offset dans l'overview, curseur dans l'API | Faible | Curseur retenu partout | Corrigé |
 | P-08 | Effacement définitif (US-PAR-04, BR-DEL-003) sans endpoint ni champ dédié | Haute | Ajout de `/participants/{id}/erase`, `erased_at`, règles de refus et tests | Corrigé |
 | P-09 | Catégorie d'audit `DATA` au lieu de `INGESTION` | Moyenne | Corrigée dans l'API et les workers | Corrigé |

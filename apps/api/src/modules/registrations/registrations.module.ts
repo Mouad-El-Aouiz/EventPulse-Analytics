@@ -1,6 +1,7 @@
 import { logger } from '../../config/logger.js';
 import { getPrismaClient } from '../../database/prisma.js';
 import { getSharedAuthRuntime, type SharedAuthRuntime } from '../auth/auth.module.js';
+import { PrismaUnitOfWork } from '../../shared/database/database-client.js';
 import { RegistrationsController } from './registrations.controller.js';
 import { RegistrationsRepository } from './registrations.repository.js';
 import { createRegistrationsRouter } from './registrations.routes.js';
@@ -16,6 +17,7 @@ export function createRegistrationsModule(
   const repository = new RegistrationsRepository(getPrismaClient());
   const service = new RegistrationsService({
     repository,
+    unitOfWork: new PrismaUnitOfWork(getPrismaClient()),
     audit: auth.audit,
     clock: auth.clock,
     logger,

@@ -34,6 +34,32 @@ export function participantMergeBlockedError(): AppError {
   });
 }
 
+export function participantMergeFinancialHistoryError(): AppError {
+  return new AppError('Participant merge blocked by financial history', {
+    statusCode: 409,
+    code: 'PARTICIPANT_MERGE_FINANCIAL_HISTORY',
+    publicDetail: 'A participant with transactions or refunds cannot be merged.',
+  });
+}
+
+export function participantMergeConflictError(): AppError {
+  return new AppError('Participant merge blocked by a registration conflict', {
+    statusCode: 409,
+    code: 'PARTICIPANT_MERGE_REGISTRATION_CONFLICT',
+    publicDetail:
+      'A source registration conflicts with an existing active registration for the target participant.',
+  });
+}
+
+export function participantMergeConcurrentModificationError(): AppError {
+  return new AppError('Participant merge conflicted with a concurrent modification', {
+    statusCode: 409,
+    code: 'PARTICIPANT_MERGE_CONCURRENT_MODIFICATION',
+    publicDetail:
+      'The participants or their history changed while the merge was in progress. Please retry.',
+  });
+}
+
 export function participantErasureBlockedError(): AppError {
   return new AppError('Participant erasure blocked by financial references', {
     statusCode: 409,

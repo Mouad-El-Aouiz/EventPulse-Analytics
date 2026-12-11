@@ -428,6 +428,10 @@ Les tables métier portent `organization_id` et les tables parentes exposent `UN
 
 Ces objets ne sont pas représentés dans le schéma Prisma : `prisma migrate dev` ou `prisma migrate diff` peut proposer de les supprimer. Ces suggestions ne doivent jamais être appliquées sans revue. `npm run db:check:migrations` refuse toute suppression non autorisée d'un objet protégé, et `npm run db:verify:integrity` vérifie 126 contrôles de catalogue (FK, index, `CHECK`, triggers, privilèges). La fonction de plafond des remboursements s'exécute avec un `search_path` fixé et des tables qualifiées `public.`, ce qui la protège du masquage par une table temporaire. Ces protections s'appliquent au rôle runtime : un propriétaire du schéma ou un superutilisateur peut toujours désactiver un trigger ou supprimer une contrainte, d'où l'obligation de restreindre et revoir ces opérations. Le détail du workflow, des rôles et des limites figure dans `docs/phase-4-implementation/DATABASE_HARDENING_RUNBOOK.md`.
 
+### Fusion sécurisée des participants
+
+La fusion reste disponible en V1 pour OWNER/ADMIN. Elle exige une source active sans check-in `VALID` ou `INVALID`, sans transaction ni remboursement lié à ses inscriptions, et sans conflit d'inscription active avec la cible pour le même événement et billet. Le transfert, le soft-delete de la source et l'audit sont réalisés dans une transaction sérialisable avec verrouillage des participants et des inscriptions concernées.
+
 ### Workflow des migrations
 
 ```bash

@@ -1,9 +1,11 @@
-import type { RegistrationStatus } from '@prisma/client';
+import type { Prisma, RegistrationStatus } from '@prisma/client';
 import type { Logger } from 'pino';
 import { recordAuditBestEffort } from '../../shared/audit/best-effort-audit.js';
 import { forbiddenError } from '../../shared/http/authorization.js';
 import { cursorInvalidError, decodeCursor, encodeCursor } from '../../shared/http/cursor.js';
 import type { RequestMetadata } from '../../shared/http/request-context.js';
+import type { PrismaUnitOfWork } from '../../shared/database/database-client.js';
+import { lockParticipants } from '../../shared/database/participant-lock.js';
 import type { AuditPort } from '../../shared/ports/audit.port.js';
 import type { Clock } from '../../shared/ports/clock.port.js';
 import type { ActorContext } from '../../shared/types/actor-context.js';
@@ -33,6 +35,7 @@ import {
 
 export interface RegistrationsServiceOptions {
   repository: RegistrationsRepository;
+  unitOfWork?: PrismaUnitOfWork;
   audit: AuditPort;
   clock: Clock;
   logger: Logger;
@@ -96,41 +99,65 @@ export class RegistrationsService {
   }
 
   async create(actor: ActorContext, body: CreateRegistrationBody): Promise<RegistrationView> {
-    const event = await this.options.repository.findEvent(actor.organizationId, body.eventId);
+    const createInUnitOfWork = async (tx: Prisma.TransactionClient) => {
+      await lockParticipants(tx, actor.organizationId, [body.participantId, body.participantId]);
 
-    if (event === null) {
-      throw eventNotFoundError();
-    }
+      const event = await this.options.repository.findEvent(actor.organizationId, body.eventId, tx);
 
-    this.assertEventManagerScope(actor, event.managerMembershipId);
+      if (event === null) {
+        throw eventNotFoundError();
+      }
 
-    const participant = await this.options.repository.findParticipant(
-      actor.organizationId,
-      body.participantId,
-    );
+      this.assertEventManagerScope(actor, event.managerMembershipId);
 
-    if (participant === null) {
-      throw participantNotFoundError();
-    }
+      const participant = await this.options.repository.findParticipant(
+        actor.organizationId,
+        body.participantId,
+        tx,
+      );
 
-    const ticket = await this.options.repository.findTicket(actor.organizationId, body.ticketId);
+      if (participant === null) {
+        throw participantNotFoundError();
+      }
 
-    if (ticket === null) {
-      throw ticketNotFoundError();
-    }
+      const ticket = await this.options.repository.findTicket(
+        actor.organizationId,
+        body.ticketId,
+        tx,
+      );
 
-    if (ticket.eventId !== body.eventId) {
-      throw registrationTicketMismatchError();
-    }
+      if (ticket === null) {
+        throw ticketNotFoundError();
+      }
 
-    const registration = await this.options.repository.create({
-      organizationId: actor.organizationId,
-      eventId: body.eventId,
-      participantId: body.participantId,
-      ticketId: body.ticketId,
-      source: body.source,
-      sourceDetail: body.sourceDetail ?? null,
-    });
+      if (ticket.eventId !== body.eventId) {
+        throw registrationTicketMismatchError();
+      }
+
+      return this.options.repository.create(
+        {
+          organizationId: actor.organizationId,
+          eventId: body.eventId,
+          participantId: body.participantId,
+          ticketId: body.ticketId,
+          source: body.source,
+          sourceDetail: body.sourceDetail ?? null,
+        },
+        tx,
+      );
+    };
+
+    const registration =
+      this.options.unitOfWork === undefined
+        ? await this.options.repository.create({
+            organizationId: actor.organizationId,
+            eventId: body.eventId,
+            participantId: body.participantId,
+            ticketId: body.ticketId,
+            source: body.source,
+            sourceDetail: body.sourceDetail ?? null,
+          })
+        : await this.options.unitOfWork.run(createInUnitOfWork);
 
     return toRegistrationView(registration);
   }

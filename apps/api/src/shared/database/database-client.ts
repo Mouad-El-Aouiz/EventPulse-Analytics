@@ -12,4 +12,12 @@ export class PrismaUnitOfWork {
       timeout: 15_000,
     });
   }
+
+  runSerializable<T>(callback: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.client.$transaction(callback, {
+      isolationLevel: 'Serializable',
+      maxWait: 5_000,
+      timeout: 15_000,
+    });
+  }
 }

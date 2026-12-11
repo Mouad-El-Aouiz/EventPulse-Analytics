@@ -709,6 +709,17 @@ describe('Module integrity edge cases', () => {
 
     expect(merged.status).toBe(200);
     expect(merged.body.data.id).toBe(target);
+    await expect(
+      client.auditLog.findFirst({
+        where: {
+          actionType: 'PARTICIPANT_MERGED',
+          resourceId: target,
+        },
+      }),
+    ).resolves.toMatchObject({
+      actionType: 'PARTICIPANT_MERGED',
+      resourceId: target,
+    });
 
     const absorbed = await request(app)
       .get(`/api/v1/participants/${source}`)
@@ -739,6 +750,167 @@ describe('Module integrity edge cases', () => {
       .set(authorization(owner));
 
     expect(afterErase.status).toBe(404);
+  });
+
+  it('enforces safe participant merge financial and registration restrictions', async () => {
+    const cancelledSource = await createParticipant(owner.token, 'CancelledMergeSource');
+    const cancelledRegistration = await createConfirmedRegistration(cancelledSource, ticketId);
+
+    await request(app)
+      .post(`/api/v1/registrations/${cancelledRegistration}/cancel`)
+      .set(authorization(owner));
+
+    const cancelledTarget = await createParticipant(owner.token, 'CancelledMergeTarget');
+    const cancelledMerge = await request(app)
+      .post('/api/v1/participants/merge')
+      .set(authorization(admin))
+      .send({
+        sourceParticipantId: cancelledSource,
+        targetParticipantId: cancelledTarget,
+        confirm: true,
+      });
+
+    expect(cancelledMerge.status).toBe(200);
+    await expect(
+      client.registration.findUnique({ where: { id: cancelledRegistration } }),
+    ).resolves.toMatchObject({ participantId: cancelledTarget });
+
+    const invalidCheckInSource = await createParticipant(owner.token, 'InvalidCheckInMergeSource');
+    const invalidCheckInRegistration = await createConfirmedRegistration(
+      invalidCheckInSource,
+      ticketId,
+    );
+    const invalidCheckInResponse = await request(app)
+      .post('/api/v1/check-ins')
+      .set(authorization(owner))
+      .send({
+        eventId,
+        participantId: invalidCheckInSource,
+        registrationId: invalidCheckInRegistration,
+        checkedInAt: new Date(Date.now() - 86_400_000).toISOString(),
+      });
+
+    expect(invalidCheckInResponse.status).toBe(201);
+    expect(invalidCheckInResponse.body.data.status).toBe('INVALID');
+
+    const invalidCheckInTarget = await createParticipant(owner.token, 'InvalidCheckInMergeTarget');
+    const invalidCheckInMerge = await request(app)
+      .post('/api/v1/participants/merge')
+      .set(authorization(admin))
+      .send({
+        sourceParticipantId: invalidCheckInSource,
+        targetParticipantId: invalidCheckInTarget,
+        confirm: true,
+      });
+
+    expect(invalidCheckInMerge.status).toBe(409);
+    expect(invalidCheckInMerge.body.code).toBe('PARTICIPANT_MERGE_BLOCKED');
+
+    const financialSource = await createParticipant(owner.token, 'FinancialMergeSource');
+    const financialRegistration = await createConfirmedRegistration(financialSource, ticketId);
+    const transaction = await request(app)
+      .post('/api/v1/transactions')
+      .set(authorization(owner))
+      .send({
+        eventId,
+        type: 'TICKET',
+        amount: '30.00',
+        registrationId: financialRegistration,
+      });
+
+    expect(transaction.status).toBe(201);
+
+    await request(app)
+      .patch(`/api/v1/transactions/${transaction.body.data.id}`)
+      .set(authorization(owner))
+      .send({ status: 'PAID' });
+    await request(app)
+      .post(`/api/v1/transactions/${transaction.body.data.id}/refunds`)
+      .set(authorization(owner))
+      .send({ amount: '5.00', reason: 'Merge preflight test' });
+    await request(app)
+      .post(`/api/v1/transactions/${transaction.body.data.id}/refunds`)
+      .set(authorization(owner))
+      .send({ amount: '25.00', reason: 'Full refund merge preflight test' });
+
+    const financialTarget = await createParticipant(owner.token, 'FinancialMergeTarget');
+    const financialMerge = await request(app)
+      .post('/api/v1/participants/merge')
+      .set(authorization(admin))
+      .send({
+        sourceParticipantId: financialSource,
+        targetParticipantId: financialTarget,
+        confirm: true,
+      });
+
+    expect(financialMerge.status).toBe(409);
+    expect(financialMerge.body.code).toBe('PARTICIPANT_MERGE_FINANCIAL_HISTORY');
+
+    await expect(
+      client.registration.findUnique({ where: { id: financialRegistration } }),
+    ).resolves.toMatchObject({ participantId: financialSource });
+
+    const historySource = await createParticipant(owner.token, 'HistoryMergeSource');
+    const historyTarget = await createParticipant(owner.token, 'HistoryMergeTarget');
+    const historyRegistration = await createConfirmedRegistration(historyTarget, ticketId);
+    const historyTransaction = await request(app)
+      .post('/api/v1/transactions')
+      .set(authorization(owner))
+      .send({
+        eventId,
+        type: 'TICKET',
+        amount: '40.00',
+        registrationId: historyRegistration,
+      });
+    expect(historyTransaction.status).toBe(201);
+
+    const historyMerge = await request(app)
+      .post('/api/v1/participants/merge')
+      .set(authorization(admin))
+      .send({
+        sourceParticipantId: historySource,
+        targetParticipantId: historyTarget,
+        confirm: true,
+      });
+    expect(historyMerge.status).toBe(200);
+    await expect(
+      client.registration.findUnique({ where: { id: historyRegistration } }),
+    ).resolves.toMatchObject({ participantId: historyTarget });
+
+    const conflictSource = await createParticipant(owner.token, 'ConflictMergeSource');
+    await createConfirmedRegistration(conflictSource, ticketId);
+    const conflictTarget = await createParticipant(owner.token, 'ConflictMergeTarget');
+    await createConfirmedRegistration(conflictTarget, ticketId);
+
+    const conflictMerge = await request(app)
+      .post('/api/v1/participants/merge')
+      .set(authorization(admin))
+      .send({
+        sourceParticipantId: conflictSource,
+        targetParticipantId: conflictTarget,
+        confirm: true,
+      });
+
+    expect(conflictMerge.status).toBe(409);
+    expect(conflictMerge.body.code).toBe('PARTICIPANT_MERGE_REGISTRATION_CONFLICT');
+
+    const concurrentSource = await createParticipant(owner.token, 'ConcurrentMergeSource');
+    const concurrentTarget = await createParticipant(owner.token, 'ConcurrentMergeTarget');
+    const concurrentResults = await Promise.all([
+      request(app).post('/api/v1/participants/merge').set(authorization(admin)).send({
+        sourceParticipantId: concurrentSource,
+        targetParticipantId: concurrentTarget,
+        confirm: true,
+      }),
+      request(app).post('/api/v1/participants/merge').set(authorization(admin)).send({
+        sourceParticipantId: concurrentSource,
+        targetParticipantId: concurrentTarget,
+        confirm: true,
+      }),
+    ]);
+
+    expect(concurrentResults.some((result) => result.status === 200)).toBe(true);
+    expect(concurrentResults.filter((result) => result.status !== 200)).toHaveLength(1);
   });
 
   it('enforces event transitions, frozen scheduling and ticket coherence', async () => {

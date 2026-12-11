@@ -290,7 +290,7 @@ Les 77 règles sont organisées par famille de tests. La matrice 1:1 `règle →
 | Famille | Règles | Exemples de tests |
 |---|---|---|
 | BR-EVT | Statuts, transitions, fenêtre, soft delete | `DRAFT → PUBLISHED`, `ARCHIVED` terminal, suppression refusée |
-| BR-PAR | Email non unique, fusion, anonymisation, effacement | Deux participants même email, fusion auditée, effacement refusé avec transaction |
+| BR-PAR | Email non unique, fusion sécurisée, anonymisation, effacement | Deux participants même email, check-ins `VALID`/`INVALID` bloqués, historique financier bloqué, conflits d'inscription refusés, fusion concurrente testée |
 | BR-TIC | Billet mono-événement, suppression | Billet d'un autre événement refusé |
 | BR-REG | Structure, transitions, suppression | `WAITLISTED → CONFIRMED`, suppression avec paiement refusée |
 | BR-PAY | Transitions, remboursements, brut/net | Remboursement cumulé, brut stable |

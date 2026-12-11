@@ -16,7 +16,7 @@ import { formatDateTime, zonedDateTimeToIso } from '@/lib/format/dates';
 import { EVENT_STATUS_LABELS, REGISTRATION_STATUS_LABELS } from '@/lib/labels';
 import { useEventScope } from '@/hooks/use-event-scope';
 import { useSessionStore } from '@/stores/session.store';
-import { notifySuccess } from '@/stores/notification.store';
+import { notifyInfo, notifySuccess } from '@/stores/notification.store';
 import { useEventQuery } from '@/features/events/hooks/use-events';
 import { useParticipantRegistrationsQuery } from '@/features/participants/hooks/use-participants';
 import {
@@ -153,11 +153,15 @@ function CheckInCreateForm({
         ...(checkedInAtIso === undefined ? {} : { checkedInAt: checkedInAtIso }),
       });
 
-      notifySuccess(
-        checkIn.status === 'VALID'
-          ? 'Le check-in a été enregistré.'
-          : 'Le check-in a été enregistré mais refusé par les règles d’éligibilité.',
-      );
+      if (checkIn.status === 'VALID') {
+        notifySuccess('Le check-in a été enregistré.');
+      } else if (checkIn.reason === 'DUPLICATE') {
+        notifyInfo(
+          'Tentative de doublon enregistrée comme invalide. La présence existante reste inchangée.',
+        );
+      } else {
+        notifyInfo('Le check-in a été enregistré mais refusé par les règles d’éligibilité.');
+      }
       navigate(`/check-ins/${checkIn.id}`);
     } catch (error) {
       const fieldErrors = getFieldErrors(error);

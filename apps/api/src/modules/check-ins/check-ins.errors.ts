@@ -15,11 +15,3 @@ export function checkInEventRequiredError(): AppError {
     publicDetail: 'An eventId is required to access check-ins as an event manager.',
   });
 }
-
-export function checkInDuplicateError(): AppError {
-  return new AppError('Participant already has a valid check-in', {
-    statusCode: 409,
-    code: 'CHK_DUPLICATE',
-    publicDetail: 'This participant already has a valid check-in for the event.',
-  });
-}

@@ -812,8 +812,8 @@ describe('check-ins import', () => {
     });
     expect(record.previewMetadata).toMatchObject({
       createdRows: 1,
-      skippedRows: 1,
-      invalidRows: 3,
+      skippedRows: 0,
+      invalidRows: 4,
     });
 
     const checkIns = await client.checkIn.findMany({
@@ -828,7 +828,12 @@ describe('check-ins import', () => {
         .filter((checkIn) => checkIn.status === 'INVALID')
         .map((checkIn) => checkIn.reason)
         .sort(),
-    ).toEqual(['OUTSIDE_WINDOW', 'PARTICIPANT_NOT_FOUND', 'REGISTRATION_NOT_CONFIRMED']);
+    ).toEqual([
+      'DUPLICATE',
+      'OUTSIDE_WINDOW',
+      'PARTICIPANT_NOT_FOUND',
+      'REGISTRATION_NOT_CONFIRMED',
+    ]);
 
     const duplicate = await upload(
       '/api/v1/imports',
@@ -843,12 +848,37 @@ describe('check-ins import', () => {
 
     const duplicateRecord = await reloadImport(duplicateImportId);
     expect(duplicateRecord.status).toBe('COMPLETED');
-    expect(duplicateRecord.errorRows).toBe(1);
+    expect(duplicateRecord.errorRows).toBe(0);
+    expect(duplicateRecord.previewMetadata).toMatchObject({ invalidRows: 1 });
 
     const validAfter = await client.checkIn.count({
       where: { organizationId: organization.id, eventId: eventCId, status: 'VALID' },
     });
     expect(validAfter).toBe(1);
+
+    const duplicatesAfter = await client.checkIn.count({
+      where: {
+        organizationId: organization.id,
+        eventId: eventCId,
+        status: 'INVALID',
+        reason: 'DUPLICATE',
+      },
+    });
+    expect(duplicatesAfter).toBe(2);
+
+    const replayed = await upload(
+      '/api/v1/imports',
+      owner.token,
+      { type: 'CHECKINS', eventId: eventCId, duplicateStrategy: 'UPDATE' },
+      csv(['email', 'checked_in_at'], [[participantCEmail, checkedInAt]]),
+    );
+    expect(replayed.status).toBe(409);
+    expect(replayed.body.code).toBe('IMP_DUPLICATE');
+    expect(
+      await client.checkIn.count({
+        where: { organizationId: organization.id, eventId: eventCId },
+      }),
+    ).toBe(checkIns.length + 1);
   });
 });
 

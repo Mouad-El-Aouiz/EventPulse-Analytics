@@ -178,16 +178,15 @@
 
 ### US-ORG-06 — Gérer les API keys
 - **Rôle :** OWNER, ADMIN.
-- **Objectif :** authentifier l'endpoint d'ingestion.
+- **Objectif :** administrer les API keys, sans endpoint d'ingestion externe en V1.
 - **Scénario principal :**
   1. L'administrateur crée une API key avec le scope `ingestion:write`.
   2. Le secret est affiché une seule fois ; seul un hash et un fingerprint sont conservés.
   3. La clé peut être tournée ou révoquée.
   4. Toute opération est auditée sans secret.
 - **Alternatifs :** clé révoquée → rejet immédiat.
-- **Cas d'erreur :** scope absent → refus d'ingestion ; clé inconnue → 401.
+- **Cas d'erreur :** scope invalide ou doublon → refus de création.
 - **GWT :**
-  - Given une clé créée, When elle est utilisée avec le bon scope, Then l'ingestion est acceptée.
   - Given une clé révoquée, When elle est utilisée, Then la requête est refusée.
   - Given une création/rotation/révocation, Then l'audit ne contient jamais le secret.
 - **Priorité :** Must. **Règles :** H-11, Q-12, BR-IMP-007, BR-AUD-004. **KPI :** aucun.
@@ -636,18 +635,9 @@
   - Given un rejeu, Then aucun doublon n'est créé.
 - **Priorité :** Must. **Règles :** BR-IMP-002, BR-IMP-003. **KPI :** aucun.
 
-### US-IMP-03 — Ingérer via l'endpoint et une API key
-- **Rôle :** système externe simulé ; OWNER/ADMIN gèrent les clés.
-- **Objectif :** pousser des données par API.
-- **Scénario principal :**
-  1. L'appelant envoie un batch d'inscriptions, check-ins ou paiements avec son API key.
-  2. Le système vérifie la clé et le scope `ingestion:write`.
-  3. Le payload est validé ; la clé d'idempotence est vérifiée.
-  4. Un job BullMQ est créé ; la réponse contient son identifiant.
-  5. L'appel est audité.
-- **Alternatifs :** clé fournie par l'appelant pour l'idempotence.
-- **Cas d'erreur :** clé absente/révoquée/invalide → 401 ; scope absent → 403 ; payload invalide → 422.
-- **GWT :**
+### US-IMP-03 — Machine Ingestion
+- **Statut V1 :** hors périmètre.
+- Aucun endpoint, aucun worker dédié et aucun paiement/check-in externe par API ne sont exposés.
   - Given une clé valide avec scope, When un batch est envoyé, Then un job est créé.
   - Given une clé sans scope, Then la requête est refusée.
   - Given un doublon d'idempotence, Then aucun nouvel enregistrement n'est créé.

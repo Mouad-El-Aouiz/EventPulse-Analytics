@@ -31,12 +31,6 @@ const ALLOWED_SCOPES = new Set([API_KEY_SCOPE_INGESTION_WRITE]);
 const KEY_PREFIX_BYTES = 6;
 const KEY_SECRET_BYTES = 32;
 
-export interface ApiKeyPrincipal {
-  apiKeyId: string;
-  organizationId: string;
-  scopes: readonly string[];
-}
-
 export interface ApiKeyServiceOptions {
   apiKeys: ApiKeyRepository;
   memberships: MembershipRepository;
@@ -237,48 +231,6 @@ export class ApiKeyService {
       ...this.toView(outcome.created),
       secret: material.rawKey,
       replacedKeyId: outcome.previous.id,
-    };
-  }
-
-  async validate(rawKey: string): Promise<ApiKeyPrincipal | null> {
-    const keyHash = hashTokenWithPepper(rawKey, this.options.keyPepper);
-    const apiKey = await this.options.apiKeys.findByHash(keyHash);
-
-    if (apiKey === null || apiKey.status !== 'ACTIVE') {
-      return null;
-    }
-
-    const now = this.options.clock.now();
-
-    if (apiKey.expiresAt !== null && apiKey.expiresAt.getTime() <= now.getTime()) {
-      return null;
-    }
-
-    if (!apiKey.scopes.includes(API_KEY_SCOPE_INGESTION_WRITE)) {
-      return null;
-    }
-
-    try {
-      const touched = await this.options.apiKeys.touchLastUsed(
-        apiKey.organizationId,
-        apiKey.id,
-        now,
-      );
-
-      if (touched !== 1) {
-        return null;
-      }
-    } catch (error) {
-      this.options.logger.warn(
-        { ...sanitizedErrorFields(error), apiKeyId: apiKey.id },
-        'Failed to update API key last-used timestamp',
-      );
-    }
-
-    return {
-      apiKeyId: apiKey.id,
-      organizationId: apiKey.organizationId,
-      scopes: apiKey.scopes,
     };
   }
 

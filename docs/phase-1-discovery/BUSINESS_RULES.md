@@ -311,7 +311,7 @@
 - **Source :** décision 5.5 (validée) + complément de cadrage.
 
 ### BR-CHK-007 — Sources et imports
-- **Description :** les check-ins proviennent de la saisie manuelle, d'un import CSV ou de l'endpoint d'ingestion.
+- **Description :** les check-ins proviennent de la saisie manuelle ou d'un import CSV en V1.
 - **Contraintes :** un import CSV est validé, prévisualisé et traité de façon asynchrone ; chaque ligne produit un résultat `VALID` ou `INVALID` avec motif ; le rapport d'erreurs est consultable ; l'import est idempotent.
 - **Cas limites :** une ligne dupliquée dans le même fichier ne crée qu'un seul check-in valide ; les suivantes sont `INVALID` (`DUPLICATE`).
 - **Impact KPI :** les présences importées suivent les mêmes règles que la saisie manuelle.
@@ -423,10 +423,10 @@
 ## 9. Ingestion
 
 ### BR-IMP-001 — Sources d'ingestion V1
-- **Description :** la V1 accepte trois sources.
-- **Sources :** saisie back-office, imports de fichiers, endpoint d'ingestion simulé.
+- **Description :** la V1 accepte la saisie back-office et les imports de fichiers.
+- **Sources :** saisie back-office et imports de fichiers.
 - **Contraintes :** aucun visiteur du site web n'est ingéré ; aucun KPI de conversion web.
-- **Cas limites :** les imports et l'endpoint alimentent les mêmes règles métier que la saisie manuelle.
+- **Cas limites :** les imports alimentent les mêmes règles métier que la saisie manuelle.
 - **Impact KPI :** tous les KPI sont alimentés de façon homogène.
 - **Source :** décision 5.1 (validée).
 
@@ -460,16 +460,16 @@
 - **Source :** périmètre MUST ingestion (validé) + complément de cadrage.
 
 ### BR-IMP-006 — Audit des ingestions
-- **Description :** chaque import ou appel d'endpoint est journalisé.
+- **Description :** chaque import de fichier est journalisé.
 - **Contraintes :** catégorie « Ingestion » ; référence au fichier ou à l'appel, statut final, volumétrie, acteur ou API key (fingerprint).
-- **Cas limites :** un rejet d'authentification est journalisé en échec.
+- **Cas limites :** l'échec final de l'import reste journalisé.
 - **Impact KPI :** traçabilité complète.
 - **Source :** Q-12 (validée).
 
-### BR-IMP-007 — Endpoint d'ingestion et API keys
-- **Description :** l'endpoint est authentifié par API key d'organisation.
-- **Contraintes :** scope `ingestion:write` obligatoire ; clés hashées ; jamais stockées ni journalisées en clair ; création, rotation et révocation par OWNER/ADMIN ; appels limités aux payloads inscriptions, check-ins et paiements.
-- **Cas limites :** une clé révoquée ou expirée est rejetée sans traitement.
+### BR-IMP-007 — Administration des API keys
+- **Description :** les API keys sont administrées par OWNER/ADMIN.
+- **Contraintes :** clés hashées ; jamais stockées ni journalisées en clair ; création, rotation et révocation par OWNER/ADMIN ; le scope `ingestion:write` est conservé pour compatibilité, mais aucune API externe n'est exposée.
+- **Cas limites :** aucune clé n'est utilisée pour authentifier une route métier en V1.
 - **Impact KPI :** aucune donnée ingérée sans autorisation.
 - **Source :** H-11, Q-12 (validées) + validation utilisateur du 2026-11-17.
 

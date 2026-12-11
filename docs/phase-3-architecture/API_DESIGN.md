@@ -44,7 +44,6 @@
 | En-tête | Usage |
 |---|---|
 | `Authorization: Bearer <access>` | Authentification utilisateur |
-| `X-API-Key: <key>` | Ingestion machine |
 | `X-Request-Id` | Corrélation, généré si absent |
 | `Idempotency-Key` | Imports et exports |
 | `Content-Type: application/json` | Défaut |
@@ -199,13 +198,11 @@ Format unique Problem Details :
 | Mode | En-tête | Portée |
 |---|---|---|
 | Utilisateur | `Authorization: Bearer` | Toutes les routes métier |
-| Ingestion | `X-API-Key` | Routes `/ingestion/*` uniquement |
-
 - L'organisation active est **dérivée de la session**, jamais d'un paramètre client non vérifié.
 - `POST /auth/switch-organization` crée un nouveau couple de tokens dans la même famille et révoque l'ancien refresh.
 - Le membership est rechargé à chaque requête : un changement de rôle est immédiat.
 - Un token destiné à l'organisation A ne peut pas appeler une ressource de l'organisation B, même avec un identifiant valide : retour 404.
-- L'API key ne donne accès à aucune route de lecture, d'export ou d'administration.
+- Les API keys sont administrées par les routes utilisateur protégées ; aucune API key ne donne actuellement accès à une route métier machine.
 
 ---
 
@@ -500,23 +497,9 @@ Format unique Problem Details :
 - Le rapport d'erreurs est accessible par URL signée, réservé aux rôles autorisés sur l'événement.
 - Aucun accès pour ANALYST/VIEWER.
 
-### 14.2 Ingestion machine
+### 14.2 Machine Ingestion
 
-| Méthode | Chemin | Description | Accès |
-|---|---|---|---|
-| POST | `/ingestion/registrations` | Upsert par lot | API key `ingestion:write` |
-| POST | `/ingestion/check-ins` | Ingestion de check-ins | API key `ingestion:write` |
-| POST | `/ingestion/payments` | Ingestion de paiements | API key `ingestion:write` |
-
-**Restrictions :**
-
-- `X-API-Key` obligatoire, clé active, non expirée, de l'organisation cible.
-- Scope `ingestion:write` uniquement ; le contrôle applicatif doit refuser `{}` et les doublons, que le `CHECK` SQL laisse passer.
-- Aucune route de lecture, d'export ou d'administration accessible par API key.
-- Payloads limités aux inscriptions, check-ins et paiements (BR-IMP-007) ; aucun payload participant direct.
-- Lot borné (ex. 1 000 lignes), réponse par ligne (succès/erreur), idempotence par clé fournie ou dérivée du contenu.
-- Rate limit spécifique.
-- Chaque appel est audité dans la catégorie `INGESTION`.
+Machine Ingestion est hors périmètre V1. Aucun endpoint `/ingestion/*`, aucune authentification `X-API-Key` machine et aucun worker dédié ne sont exposés.
 
 ---
 
@@ -690,7 +673,6 @@ Légende : `✓` autorisé, `—` interdit, `◐` restreint (portée assignée, 
 | Exposants/stands — détail | ✓ | ✓ | ◐ | — | — |
 | Exposants/stands — suppression | ✓ | ✓ | — | — | — |
 | Imports | ✓ | ✓ | ◐ | — | — |
-| Ingestion machine | PK | PK | PK | — | — |
 | Dashboards analytiques | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Drill-down détaillé | ✓ | ✓ | ◐ | ◐ | — |
 | Advanced Analytics | ✓ | — | — | ✓ | — |
@@ -756,7 +738,6 @@ Le document est produit depuis un registre `zod-to-openapi` afin d'éviter la d�
 
 - `openapi: 3.1`.
 - `servers: [{ url: https://api.eventpulse.dev/api/v1 }]`.
-- `securitySchemes` : `bearerAuth` (JWT) et `apiKeyAuth` (`X-API-Key`).
 - Tags par module.
 - Chaque opération documente : résumé, description, rôles autorisés (`x-roles`), paramètres, réponses, codes d'erreur métier, exemples.
 - Les erreurs réutilisent les composants `ProblemDetails`, `ValidationProblem`, `ConflictProblem`.

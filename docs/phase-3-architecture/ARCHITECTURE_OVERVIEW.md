@@ -58,7 +58,6 @@ Ces volumes sont une cible de démonstration, pas une garantie de capacité de p
 | EVENT_MANAGER | Gestion des événements assignés, opérations, analytics de son périmètre |
 | ANALYST | Analytics agrégés, exports pseudonymisés |
 | VIEWER | Lecture de tous les dashboards, y compris Revenue Analytics, sans PII, export ni administration |
-| Système externe simulé | Endpoint d'ingestion authentifié par API key |
 | Worker | Imports, exports, purge, notifications techniques |
 
 **Arbitrages de clôture (2026-11-18) :** Advanced Analytics est réservé à OWNER et ANALYST (`D-06`) ; un événement a au plus un EVENT_MANAGER responsable, sans co-responsabilité en V1 (`D-09/A-01`).
@@ -70,7 +69,6 @@ flowchart LR
     U[Utilisateurs<br/>OWNER, ADMIN, EM, ANALYST, VIEWER] -->|HTTPS| W[Web SPA<br/>React + Vite]
     W -->|REST JSON /api/v1| A[API<br/>Express + TypeScript]
     W <-->|WebSocket| A
-    E[Système externe simulé] -->|API key ingestion:write| A
     A --> PG[(PostgreSQL)]
     A --> R[(Redis / BullMQ)]
     A --> S[(Stockage objet privé)]

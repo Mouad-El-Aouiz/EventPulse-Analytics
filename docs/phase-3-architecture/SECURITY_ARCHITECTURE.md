@@ -320,7 +320,7 @@ Pour OWNER/ADMIN, la portée est l'organisation entière.
 - Deny by default.
 - Toute route déclare explicitement ses rôles.
 - Les routes d'action (`publish`, `release`, `refund`) revérifient l'état et la portée.
-- Les API keys sont confinées au préfixe `/ingestion`.
+- Machine Ingestion est hors périmètre V1 ; aucune route API key machine n'est exposée.
 - Un utilisateur ne peut pas agir sur sa propre élévation de privilèges.
 
 ### 6.3 En-têtes et navigateur

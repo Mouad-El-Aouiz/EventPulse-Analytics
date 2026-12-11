@@ -200,7 +200,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 | 14 | Real-time Analytics | Temps réel | Should |
 | 15 | Administration | Administration | Must (audit avancé : Should) |
 
-**Sources d'ingestion V1 :** saisie back-office (modules 1 à 5), imports de fichiers (module 6), endpoint d'ingestion simulé authentifié par API key (module 6). Les visiteurs du site web sont hors périmètre et aucun KPI de conversion basé sur ces visiteurs n'existe.
+**Sources d'ingestion V1 :** saisie back-office (modules 1 à 5) et imports de fichiers (module 6). L'API d'ingestion externe est hors périmètre V1. Les visiteurs du site web sont hors périmètre et aucun KPI de conversion basé sur ces visiteurs n'existe.
 
 ---
 
@@ -385,7 +385,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 
 ### 11.6 Module 6 — Ingestion
 
-**Objectif :** alimenter la plateforme par imports de fichiers et endpoint simulé.
+**Objectif :** alimenter la plateforme par la saisie back-office et les imports de fichiers.
 
 **Utilisateurs cibles :** OWNER, ADMIN, EVENT_MANAGER (périmètre assigné) pour les imports ; OWNER/ADMIN pour les API keys.
 
@@ -401,22 +401,14 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
   - rapport d'erreurs détaillé par ligne ;
   - traitement asynchrone via BullMQ ;
   - statuts `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`.
-- **Endpoint d'ingestion simulé** (Must) :
-  - authentification par **API key par organisation** ;
-  - scope minimal `ingestion:write` ;
-  - payloads batch pour inscriptions, check-ins et paiements ;
-  - validation stricte (Zod) ;
-  - clé d'idempotence fournie par le client ou dérivée du contenu ;
-  - traitement asynchrone via BullMQ ;
-  - réponse avec identifiant de job et statut ;
-  - appels journalisés dans l'audit.
+- **API d'ingestion externe** : hors périmètre V1 ; aucun endpoint ou traitement de batch n'est exposé.
 - **Idempotence** (BR-IMP-004) : clé déterministe = hash du contenu + organisation + type d'import + version de schéma. Aucun timestamp dans la clé.
 - Toute ingestion est journalisée (catégorie « Ingestion » de l'audit).
 
 **Critères d'acceptation (module) :**
 
 1. Un fichier rejoué avec la même clé d'idempotence ne crée aucun doublon.
-2. Une API key absente, révoquée, expirée ou sans scope `ingestion:write` est rejetée.
+2. La gestion administrative des API keys conserve les fonctions de création, rotation et révocation.
 3. Un import volumineux est traité de façon asynchrone et son statut est consultable.
 4. L'aperçu précède obligatoirement la confirmation.
 5. Les erreurs de validation sont listées par ligne avec un motif.
@@ -806,7 +798,7 @@ Les événements `COMPLETED` et les transactions financières ne sont jamais sup
 3. **Organisation et configuration** : modification des paramètres critiques, création/rotation/révocation des API keys.
 4. **Données sensibles** : export de données personnelles, fusion de participants, soft delete, anonymisation, effacement définitif.
 5. **Opérations financières** : création/modification/annulation d'un remboursement, modification manuelle du statut d'une transaction.
-6. **Ingestion** : import de données, appels à l'endpoint d'ingestion.
+6. **Ingestion** : imports de données CSV.
 
 **12 champs minimaux :** `id`, `created_at` (UTC), `organization_id`, `category`, `actor_user_id` (nullable), `action_type`, `resource_type`, `resource_id`, `result` (`SUCCESS`/`FAILURE`), `metadata` (JSON borné, sans PII brute), `ip_address` (optionnel), `user_agent` (optionnel).
 
@@ -931,7 +923,6 @@ Les décisions Q-01 à Q-14 sont rappelées en **Annexe E**.
 **Ingestion et reporting**
 - Import CSV avec validation, aperçu, détection des doublons et rapport d'erreurs.
 - Traitement asynchrone BullMQ.
-- Endpoint d'ingestion authentifié par API key par organisation.
 - 5 rapports prédéfinis paramétrables.
 - Exports PDF, Excel et CSV.
 - Exports asynchrones.
@@ -1107,7 +1098,6 @@ Les décisions Q-01 à Q-14 sont rappelées en **Annexe E**.
 | Voir les jobs d'import | Oui | Oui | Restreint (assignés) | Non | Non |
 | Exporter le rapport d'erreurs | Oui | Oui | Restreint (assignés) | Non | Non |
 | Gérer les API keys | Oui | Oui | Non | Non | Non |
-| Appeler l'endpoint d'ingestion | API key | API key | API key | Non | Non |
 
 #### A.9 Analytique
 
@@ -1200,12 +1190,8 @@ Trois niveaux distincts : soft delete (réversible), anonymisation (irréversibl
 4. Un même fichier rejoué avec la même clé ne produit aucun doublon.
 5. Import audité avec référence fichier, statut final et volumétrie.
 
-#### D.4 Endpoint d'ingestion simulé (H-11)
-1. L'appelant présente une API key d'organisation avec le scope `ingestion:write`.
-2. Le payload batch est validé (Zod) ; la clé d'idempotence est vérifiée.
-3. Un job BullMQ est créé ; la réponse contient l'identifiant du job.
-4. Le traitement est asynchrone ; le statut est consultable.
-5. L'appel et le résultat sont audités.
+#### D.4 API d'ingestion externe (H-11)
+Cette fonctionnalité est hors périmètre V1. Aucun endpoint, payload batch ou worker dédié n'est prévu.
 6. Une clé absente, révoquée, expirée ou sans scope est rejetée.
 
 #### D.5 Génération et rétention des exports (Q-14)
@@ -1218,7 +1204,7 @@ Trois niveaux distincts : soft delete (réversible), anonymisation (irréversibl
 7. Le suivi backend de l'export est Must ; l'interface d'historique est Should.
 
 #### D.6 Cycle d'un check-in (Q-08)
-1. Source manuelle, CSV ou endpoint d'ingestion.
+1. Source manuelle ou CSV.
 2. Vérification participant, inscription, événement.
 3. Vérification de l'éligibilité (`CONFIRMED`), de la fenêtre et du doublon.
 4. Enregistrement `VALID` ou `INVALID` avec motif obligatoire.

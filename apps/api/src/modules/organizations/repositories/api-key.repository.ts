@@ -29,10 +29,6 @@ export class ApiKeyRepository {
     return tx.apiKey.findFirst({ where: { id: keyId, organizationId } });
   }
 
-  findByHash(keyHash: string, tx: DatabaseClient = this.client): Promise<ApiKey | null> {
-    return tx.apiKey.findUnique({ where: { keyHash } });
-  }
-
   async lockById(
     organizationId: string,
     keyId: string,
@@ -59,25 +55,6 @@ export class ApiKeyRepository {
     const result = await tx.apiKey.updateMany({
       where: { id: keyId, organizationId, status: 'ACTIVE' },
       data: { status: 'REVOKED', revokedAt },
-    });
-
-    return result.count;
-  }
-
-  async touchLastUsed(
-    organizationId: string,
-    keyId: string,
-    lastUsedAt: Date,
-    tx: DatabaseClient = this.client,
-  ): Promise<number> {
-    const result = await tx.apiKey.updateMany({
-      where: {
-        id: keyId,
-        organizationId,
-        status: 'ACTIVE',
-        OR: [{ expiresAt: null }, { expiresAt: { gt: lastUsedAt } }],
-      },
-      data: { lastUsedAt },
     });
 
     return result.count;

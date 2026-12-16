@@ -20,6 +20,8 @@ const CAPABILITY_LABELS: Record<Capability, string> = {
   'checkins.write': 'à la création de check-ins',
   'imports.view': 'aux imports',
   'imports.write': 'à la réalisation d’imports',
+  'exhibitors.view': 'aux exposants et stands',
+  'exhibitors.manage': 'à la gestion des exposants et stands',
   'analytics.view': 'aux analytics',
   'analytics.advanced': 'aux analytics avancées',
   'reports.view': 'aux rapports et exports',

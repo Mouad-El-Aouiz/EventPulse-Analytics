@@ -82,12 +82,12 @@
 - **Scénario principal :**
   1. L'utilisateur demande une réinitialisation.
   2. Le système répond de façon générique, qu'un compte existe ou non.
-  3. Un token à usage unique et à durée limitée est généré.
+  3. En V1, aucun email réel n'est envoyé ; un token n'est généré que lorsque l'infrastructure mail est disponible.
   4. L'utilisateur définit un nouveau mot de passe ; le token est consommé.
 - **Alternatifs :** token expiré → nouvelle demande.
 - **Cas d'erreur :** token invalide/réutilisé → refus ; mot de passe trop faible → refus (règles Zod).
 - **GWT :**
-  - Given un email inconnu, When une réinitialisation est demandée, Then la réponse reste générique.
+  - Given un email inconnu, When une réinitialisation est demandée, Then la réponse reste générique ou le service retourne clairement 503 si aucun fournisseur mail n'est configuré.
   - Given un token valide, When le mot de passe est changé, Then l'ancien mot de passe ne fonctionne plus.
   - Given une demande et une exécution, Then les deux actions sont auditées sans stocker le mot de passe.
 - **Priorité :** Must. **Règles :** H-12, BR-AUD-002, BR-AUD-004. **KPI :** aucun.
@@ -104,7 +104,7 @@
   1. L'invitant saisit l'email et sélectionne un rôle.
   2. Le système vérifie les règles d'attribution (ADMIN ne peut pas attribuer OWNER).
   3. Une invitation `PENDING` et un token à usage unique sont créés ; aucun membership n'est créé avant acceptation.
-  4. Le token brut est envoyé par email ; seul son hash est stocké. Si l'envoi échoue, l'invitation est révoquée et la requête échoue.
+  4. En V1, l'envoi par email est hors périmètre. Si aucun fournisseur n'est disponible, la création échoue clairement avec 503 ; aucune invitation active n'est laissée.
   5. L'action est auditée.
 - **Alternatifs :** utilisateur déjà membre → `409 MEMBERSHIP_ALREADY_EXISTS`, aucune invitation créée.
 - **Cas d'erreur :** rôle non autorisé → 403 ; email invalide → 400 ; livraison impossible → 503.
@@ -331,12 +331,12 @@
 - **Objectif :** enregistrer une personne et la retrouver.
 - **Scénario principal :**
   1. L'utilisateur saisit les informations du participant.
-  2. Le système signale d'éventuelles correspondances par email normalisé.
+  2. Le système crée le participant avec son identifiant interne.
   3. Le participant est créé avec un identifiant interne.
 - **Alternatifs :** création depuis une inscription.
 - **Cas d'erreur :** email invalide → 422 ; rôle non autorisé → 403.
 - **GWT :**
-  - Given un email déjà utilisé, When un participant est créé, Then la création est autorisée mais une correspondance est suggérée.
+  - Given un email déjà utilisé, When un participant est créé, Then la création est autorisée sans détection automatique de doublon.
   - Given un VIEWER, When il tente de créer, Then la requête est refusée.
   - Given une recherche, Then l'identifiant interne permet de retrouver le participant.
 - **Priorité :** Must. **Règles :** BR-PAR-001, BR-PAR-002. **KPI :** KPI-PAR-001.
@@ -344,7 +344,7 @@
 ### US-PAR-02 — Modifier un participant
 - **Rôle :** OWNER, ADMIN, EVENT_MANAGER assigné.
 - **Objectif :** corriger ou compléter les données.
-- **Scénario principal :** modification des champs ; suggestion de fusion si email correspondant ; sauvegarde.
+- **Scénario principal :** modification des champs ; sauvegarde.
 - **Cas d'erreur :** modification PII sans permission → 403 ; données invalides → 422.
 - **GWT :**
   - Given un EVENT_MANAGER assigné, When il modifie un participant de son événement, Then la modification est acceptée.
@@ -645,14 +645,9 @@
 - **Priorité :** Must. **Règles :** H-11, BR-IMP-004, BR-IMP-007. **KPI :** tous.
 
 ### US-IMP-04 — Importer un fichier Excel
-- **Rôle :** OWNER, ADMIN, EVENT_MANAGER assigné.
-- **Objectif :** utiliser des classeurs Excel.
-- **Scénario principal :** même workflow que le CSV, avec lecture du classeur et conversion.
-- **Cas d'erreur :** format non supporté → 422 ; feuilles multiples → première feuille ou feuille sélectionnée.
-- **GWT :**
-  - Given un fichier Excel valide, When il est importé, Then le comportement est identique au CSV.
-  - Given un format non supporté, Then l'import est refusé avec un message.
-- **Priorité :** Should. **Règles :** H-08, BR-IMP-003. **KPI :** tous.
+- **Statut V1 :** hors périmètre.
+- Seuls les imports CSV sont pris en charge.
+- Aucun dépendance ou conversion XLS/XLSX n'est ajoutée en V1.
 
 ---
 
@@ -869,20 +864,9 @@
 ## EPIC RT — Real-time Analytics
 
 ### US-RT-01 — Suivre les KPI en temps réel
-- **Rôle :** EVENT_MANAGER, ADMIN, OWNER.
-- **Objectif :** actualiser les KPI essentiels pendant l'événement.
-- **Scénario principal :**
-  1. L'utilisateur ouvre la vue temps réel d'un événement `ONGOING`.
-  2. Le système reçoit les mises à jour via Socket.IO.
-  3. En cas d'indisponibilité, il bascule en polling.
-  4. La reconnexion resynchronise l'état.
-- **Alternatifs :** aucune dépendance obligatoire à Socket.IO.
-- **Cas d'erreur :** déconnexion réseau → polling ; charge élevée → limitation de fréquence.
-- **GWT :**
-  - Given une mise à jour d'inscription, Then la carte KPI est actualisée.
-  - Given Socket.IO indisponible, Then le dashboard reste opérationnel en polling.
-  - Given une reconnexion, Then l'état est resynchronisé.
-- **Priorité :** Should. **Règles :** BR-RT-001, BR-RT-002. **KPI :** KPI-REG-001, KPI-CHK-001.
+- **Statut V1 :** hors périmètre.
+- L'application utilise les données REST et la navigation/rechargement des vues.
+- Aucun Socket.IO ni rafraîchissement temps réel automatique n'est requis ou implémenté en V1.
 
 ---
 

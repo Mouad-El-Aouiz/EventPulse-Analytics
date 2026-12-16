@@ -110,7 +110,7 @@ export function AdminApiKeysPage() {
         <PageHeader
           eyebrow="Administration"
           title="Clés d’API"
-          description="Gérez les clés d’ingestion de l’organisation active."
+          description="Gérez les ressources API Key administratives de l’organisation active."
         />
         <EmptyState
           title="Aucune organisation active"
@@ -126,12 +126,12 @@ export function AdminApiKeysPage() {
       <PageHeader
         eyebrow="Administration"
         title="Clés d’API"
-        description="Les clés permettent uniquement l’ingestion de données pour l’organisation active. Le secret n’est affiché qu’à la création ou au renouvellement, puis stocké sous forme hachée par le backend."
+        description="Les clés sont des ressources administratives. Elles ne donnent aucune authentification machine externe en V1. Le secret n’est affiché qu’à la création ou au renouvellement."
       />
 
       <Card>
         <CardHeader
-          title="Clés d’ingestion"
+          title="Ressources API Key"
           description="Révoquez toute clé compromise. Le renouvellement révoque l’ancienne clé et crée immédiatement une nouvelle valeur."
           action={
             <Button
@@ -169,7 +169,7 @@ export function AdminApiKeysPage() {
           <div className="p-5">
             <EmptyState
               title="Aucune clé d’API"
-              description="Créez une clé pour autoriser une intégration à envoyer des données d’ingestion."
+              description="Créez une clé administrative pour gérer les ressources disponibles dans l’organisation."
               icon={<KeyRound aria-hidden="true" className="size-5" strokeWidth={1.5} />}
             />
           </div>
@@ -212,7 +212,7 @@ export function AdminApiKeysPage() {
         description={
           revokeTarget === null
             ? ''
-            : `Toute intégration utilisant « ${revokeTarget.name} » perdra immédiatement l’accès à l’ingestion. Cette action est irréversible.`
+            : `Toute utilisation connue de « ${revokeTarget.name} » sera invalidée immédiatement. Cette action est irréversible.`
         }
         confirmLabel="Révoquer la clé"
         tone="danger"

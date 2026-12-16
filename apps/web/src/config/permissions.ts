@@ -17,6 +17,8 @@ export type Capability =
   | 'checkins.write'
   | 'imports.view'
   | 'imports.write'
+  | 'exhibitors.view'
+  | 'exhibitors.manage'
   | 'analytics.view'
   | 'analytics.advanced'
   | 'reports.view'
@@ -47,6 +49,8 @@ const MATRIX: Record<Capability, Role[]> = {
   'checkins.write': OPERATIONAL_ROLES,
   'imports.view': OPERATIONAL_ROLES,
   'imports.write': OPERATIONAL_ROLES,
+  'exhibitors.view': OPERATIONAL_ROLES,
+  'exhibitors.manage': OPERATIONAL_ROLES,
   'analytics.view': ALL_ROLES,
   'analytics.advanced': ['OWNER', 'ANALYST'],
   'reports.view': REPORT_ROLES,

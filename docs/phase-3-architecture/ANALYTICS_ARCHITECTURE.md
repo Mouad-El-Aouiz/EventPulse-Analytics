@@ -1,5 +1,7 @@
 # ANALYTICS_ARCHITECTURE.md — EventPulse Analytics
 
+> **Statut V1 :** les références historiques à Socket.IO sont hors périmètre. Les KPI utilisent actuellement REST et les requêtes serveur.
+
 **Phase :** 3 — Software Architecture & Database Design
 **Version :** 1.0
 **Date :** 2026-11-18

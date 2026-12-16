@@ -11,6 +11,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Store,
   Ticket,
   Users,
   UserRoundSearch,
@@ -76,6 +77,12 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
         to: '/check-ins',
         icon: ClipboardCheck,
         capability: 'checkins.view',
+      },
+      {
+        label: 'Exposants & stands',
+        to: '/exhibitors',
+        icon: Store,
+        capability: 'exhibitors.view',
       },
       {
         label: 'Ingestion',

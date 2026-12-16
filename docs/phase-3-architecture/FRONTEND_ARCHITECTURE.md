@@ -1,5 +1,7 @@
 # FRONTEND_ARCHITECTURE.md — EventPulse Analytics
 
+> **Statut V1 :** Socket.IO, OpenAPI exécutable, Playwright complet et Sentry sont hors périmètre. Les composants existants utilisent REST, React Query et les tests Vitest/Testing Library.
+
 **Phase :** 3 — Software Architecture & Database Design
 **Version :** 1.0
 **Date :** 2026-11-18
@@ -366,7 +368,7 @@ Chaque page suit la spécification Phase 2 : hiérarchie, états, actions, messa
 | `useActiveOrganization` | Organisation active, changement, invalidation globale |
 | `useEventScope` | Événement courant, portée EVENT_MANAGER, événements autorisés |
 | `useUrlFilters` | Lecture/écriture des filtres dans l'URL |
-| `useRealtimeInvalidation` | Abonnement Socket.IO et invalidation ciblée |
+| `useRealtimeInvalidation` | Hors périmètre V1 ; aucun abonnement Socket.IO |
 | `useDebouncedValue` | Recherche |
 | `usePagination` | Curseur, `hasMore`, retour arrière |
 | `useQueryState` | Encapsulation loading/error/empty |
@@ -482,7 +484,7 @@ sequenceDiagram
 - Squelettes par page, pas de spinner plein écran.
 - `keepPreviousData` lors d'un changement de filtre pour éviter le clignotement.
 - Progression explicite pour imports et exports : `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED` ; `EXPIRED` pour un export dont le fichier a expiré.
-- Les jobs asynchrones sont suivis par polling maîtrisé ou Socket.IO, avec repli polling.
+- Les jobs asynchrones sont suivis par l'interface historique et les états retournés par l'API ; aucune progression Socket.IO n'est implémentée en V1.
 
 ### 11.2 Erreurs
 
@@ -571,8 +573,8 @@ sequenceDiagram
 | Variable | Usage |
 |---|---|
 | `VITE_API_URL` | Base `/api/v1` |
-| `VITE_SOCKET_URL` | Socket.IO |
-| `VITE_SENTRY_DSN` | Erreurs frontend (optionnel) |
+| `VITE_SOCKET_URL` | Hors périmètre V1 |
+| `VITE_SENTRY_DSN` | Hors périmètre V1 |
 | `VITE_APP_ENV` | Environnement |
 
 Validation Zod au démarrage du bundle. Aucune variable secrète dans le frontend.

@@ -776,6 +776,21 @@ describe('AuthService password reset requests', () => {
     expect(harness.passwordResetService.request).not.toHaveBeenCalled();
   });
 
+  it('fails clearly when mail delivery is unavailable', async () => {
+    const mailError = Object.assign(new Error('No email provider is configured'), {
+      code: 'AUTH_EMAIL_UNAVAILABLE',
+      statusCode: 503,
+    });
+    harness.passwordResetService.assertMailAvailable.mockRejectedValueOnce(mailError);
+
+    await expect(harness.service.forgotPassword('user@example.com', CONTEXT)).rejects.toMatchObject(
+      { code: 'AUTH_EMAIL_UNAVAILABLE', statusCode: 503 },
+    );
+
+    expect(harness.users.findByEmail).not.toHaveBeenCalled();
+    expect(harness.passwordResetService.request).not.toHaveBeenCalled();
+  });
+
   it('does not reveal mail failures for an existing account', async () => {
     harness.users.findByEmail.mockResolvedValue(createUser());
     harness.passwordResetService.request.mockRejectedValueOnce(new Error('smtp down'));

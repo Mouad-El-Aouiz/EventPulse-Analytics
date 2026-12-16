@@ -189,7 +189,7 @@
 
 Les limitations suivantes sont connues et documentées :
 
-1. Aucun CRUD exposants, stands ou réservations.
+1. Le CRUD exposants, stands et réservations est implémenté mais reste à couvrir par une phase de tests dédiée.
 2. Membres sans pagination ni recherche serveur.
 3. Invitations sans fonctionnalité explicite de renvoi.
 4. Audit en lecture seule, sans export.

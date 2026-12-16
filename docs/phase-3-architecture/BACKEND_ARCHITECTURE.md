@@ -1,5 +1,7 @@
 # BACKEND_ARCHITECTURE.md — EventPulse Analytics
 
+> **Statut V1 :** realtime Socket.IO, OpenAPI exécutable, Sentry et CI/CD ne sont pas implémentés. Voir `docs/V1_SCOPE.md`.
+
 **Phase :** 3 — Software Architecture & Database Design
 **Version :** 1.0
 **Date :** 2026-11-18
@@ -316,7 +318,7 @@ La fusion utilise une transaction sérialisable, des verrouillages participant/i
 | Dépendances interdites | `analytics`, `reporting`, `finance` (écriture directe) |
 | Interface publique | `IngestionFacade.acceptUpload`, `getStatus`, `handleJob` |
 
-**Règles portées :** CSV obligatoire, Excel Should, idempotence déterministe, aperçu obligatoire, traitement asynchrone, stratégies de doublons, isolation par organisation.
+**Règles portées :** CSV obligatoire, import Excel hors périmètre, idempotence déterministe, aperçu obligatoire, traitement asynchrone, stratégies de doublons, isolation par organisation.
 
 ### 4.9 `reporting`
 
@@ -362,7 +364,7 @@ La fusion utilise une transaction sérialisable, des verrouillages participant/i
 
 ### 4.12 `realtime`
 
-**Responsabilités :** diffusion Socket.IO des invalidations et notifications, authentification de socket, rooms par organisation et événement.
+**Responsabilités :** hors périmètre V1. Aucun serveur Socket.IO ni authentification de socket n'est implémenté.
 
 | Élément | Contenu |
 |---|---|
@@ -528,7 +530,7 @@ Toutes les erreurs suivent un format unique inspiré de Problem Details :
 - **Pino** en JSON, un log par requête avec `requestId`, `userId` (identifiant opaque), `organizationId`, `route`, `status`, `duration`.
 - **Redaction** : `authorization`, `cookie`, `password`, `token`, `refreshToken`, `apiKey`, `email`, `phone`, `firstName`, `lastName`.
 - Les logs métier (`registration.cancelled`) sont structurés et sans PII.
-- Sentry reçoit les exceptions 500 et les erreurs de jobs, avec tags `organizationId` et `requestId`.
+- Sentry est hors périmètre V1 ; les exceptions sont actuellement journalisées par Pino avec des champs bornés.
 - Aucun log de payload complet sur les imports.
 
 ---

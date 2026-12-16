@@ -707,6 +707,8 @@ Pas de verrouillage optimiste généralisé (`ETag`/`If-Match`) en v1. Les confl
 
 ## 21. OpenAPI
 
+**Statut V1 :** contrat exécutable hors périmètre. Cette section décrit uniquement une cible historique/future.
+
 ### 21.1 Structure
 
 ```

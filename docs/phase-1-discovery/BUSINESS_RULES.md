@@ -93,7 +93,7 @@
 ### BR-PAR-002 — Email non unique
 - **Description :** l'email n'est pas une clé d'identité.
 - **Conditions :** plusieurs participants peuvent partager le même email, avec ou sans normalisation.
-- **Contraintes :** la normalisation de l'email sert uniquement à proposer des correspondances ; aucune fusion automatique n'est effectuée.
+- **Contraintes :** la normalisation de l'email n'effectue aucune fusion automatique et aucune détection automatique de doublon n'est une fonctionnalité V1.
 - **Cas limites :** deux emails différents pour la même personne restent deux participants tant qu'une fusion manuelle n'a pas eu lieu.
 - **Impact KPI :** aucun comptage basé sur l'email.
 - **Source :** décision 5.3, H-02 (validées).

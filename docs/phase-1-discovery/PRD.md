@@ -1,5 +1,7 @@
 # PRD.md — EventPulse Analytics
 
+> **Périmètre V1 actif :** voir `docs/V1_SCOPE.md`. Les fonctionnalités historiques ou Should qui y sont marquées hors périmètre ne doivent pas être présentées comme livrées.
+
 **Version :** 1.1 — Cadrage V1 validé
 
 **Statut :** Phase 1 — livrable finalisé et validé (matrice action × rôle Q-09 approuvée et liste des 5 rapports confirmée le 2026-11-18)
@@ -110,7 +112,7 @@ Deux spécificités structurent le secteur :
 | OP-3 | Garantir l'isolation multi-organisation | Tests automatisés cross-org passants en CI |
 | OP-4 | Produire 5 rapports prédéfinis paramétrables exportables PDF/Excel/CSV | Exports asynchrones fiables et traçables |
 | OP-5 | Tracer les actions sensibles | 100 % des actions des 6 catégories journalisées |
-| OP-6 | Permettre un temps réel optionnel sans dépendance obligatoire | Dashboards opérationnels en mode polling sans Socket.IO |
+| OP-6 | Fournir des dashboards sans dépendance temps réel | Données REST et rafraîchissement explicite |
 
 ---
 
@@ -189,7 +191,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 | 3 | Paiements et remboursements | Gestion | Must |
 | 4 | Check-ins | Gestion | Must |
 | 5 | Exposants et stands | Gestion | Must |
-| 6 | Ingestion | Gestion | Must (Excel : Should) |
+| 6 | Ingestion CSV | Gestion | Must |
 | 7 | Overview Dashboard | Analytique | Must |
 | 8 | Event Analytics | Analytique | Must |
 | 9 | Revenue Analytics | Analytique | Must |
@@ -197,7 +199,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 | 11 | Exhibitor Analytics | Analytique | Must |
 | 12 | Advanced Analytics | Analytique | Should |
 | 13 | Reports & Exports | Reporting | Must |
-| 14 | Real-time Analytics | Temps réel | Should |
+| 14 | Real-time Analytics | Temps réel | Hors périmètre V1 |
 | 15 | Administration | Administration | Must (audit avancé : Should) |
 
 **Sources d'ingestion V1 :** saisie back-office (modules 1 à 5) et imports de fichiers (module 6). L'API d'ingestion externe est hors périmètre V1. Les visiteurs du site web sont hors périmètre et aucun KPI de conversion basé sur ces visiteurs n'existe.
@@ -255,7 +257,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 **Fonctionnalités :**
 
 - **Participants** rattachés à une organisation, identifiés par un identifiant interne. Champs principaux : identité, email, téléphone optionnel, pays/région/ville optionnels, année de naissance optionnelle, genre optionnel.
-- L'email n'est **pas** une clé d'identité unique ; sa normalisation sert uniquement à proposer des correspondances.
+- L'email n'est **pas** une clé d'identité unique ; aucune détection automatique de participants dupliqués n'est une fonctionnalité V1.
 - **Fusion manuelle** de participants réservée à OWNER/ADMIN, complète et traçable (Annexe D.1).
 - **Billets** propres à un événement : nom, prix, devise EUR. Pas de gestion de stock ni de quotas en V1.
 - **Inscription** = un participant + un billet + un événement. Statuts : `PENDING`, `CONFIRMED`, `CANCELLED`, `WAITLISTED`.
@@ -331,7 +333,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 
 **Fonctionnalités :**
 
-- Check-in **manuel** et **import CSV** (Excel = Should).
+- Check-in **manuel** et **import CSV**.
 - Vérification de l'existence du participant, de l'inscription et de l'événement.
 - Éligibilité : seule une inscription `CONFIRMED` peut produire un check-in `VALID` (BR-CHK-003).
 - Un seul check-in `VALID` par participant et par événement ; un doublon est `INVALID` avec motif `DUPLICATE` (BR-CHK-005).
@@ -392,7 +394,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 **Fonctionnalités :**
 
 - **Saisie back-office** : couverte par les modules 1 à 5.
-- **Import CSV** (Must) et **Excel** (Should) avec :
+- **Import CSV** (Must) avec :
   - upload et analyse du fichier ;
   - validation de schéma et de contenu ;
   - aperçu obligatoire avant confirmation ;
@@ -402,6 +404,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
   - traitement asynchrone via BullMQ ;
   - statuts `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`.
 - **API d'ingestion externe** : hors périmètre V1 ; aucun endpoint ou traitement de batch n'est exposé.
+- **Import Excel** : hors périmètre V1 ; XLS/XLSX ne sont pas acceptés.
 - **Idempotence** (BR-IMP-004) : clé déterministe = hash du contenu + organisation + type d'import + version de schéma. Aucun timestamp dans la clé.
 - Toute ingestion est journalisée (catégorie « Ingestion » de l'audit).
 
@@ -413,7 +416,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 4. L'aperçu précède obligatoirement la confirmation.
 5. Les erreurs de validation sont listées par ligne avec un motif.
 
-**Règles :** BR-IMP-001 à BR-IMP-007. **Priorité :** Must (Excel : Should).
+**Règles :** BR-IMP-001 à BR-IMP-007. **Priorité :** Must pour CSV.
 
 ---
 
@@ -628,7 +631,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 
 **Fonctionnalités :** inscriptions et check-ins en temps réel, participants présents, flux d'activité récente, mise à jour des cartes KPI. Fonctionnement dégradé en polling si Socket.IO est indisponible.
 
-**Cas limites :** déconnexion réseau → bascule polling ; charge élevée → limitation de fréquence.
+**Cas limites :** Socket.IO est hors périmètre V1 ; les vues utilisent le chargement REST et la navigation normale.
 
 **Critères d'acceptation (module) :**
 
@@ -636,7 +639,7 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 2. Sans Socket.IO, les dashboards restent opérationnels.
 3. Une reconnexion resynchronise l'état.
 
-**Règles :** BR-RT-001, BR-RT-002. **Priorité :** Should.
+**Règles :** BR-RT-001, BR-RT-002 restent historiques. Temps réel hors périmètre V1.
 
 ---
 
@@ -751,16 +754,16 @@ Le produit est organisé en **15 modules** répartis en quatre domaines.
 | **Responsive** | Desktop et tablette ; mobile non prioritaire |
 | **Intégrité** | Contraintes SQL, transactions, soft delete, audit |
 | **Confidentialité** | Minimisation, pseudonymisation, droit à l'effacement, journalisation |
-| **Observabilité** | Logs structurés, Sentry, métriques BullMQ |
+| **Observabilité** | Logs structurés Pino, métriques/états BullMQ |
 | **Sauvegarde** | Backups PostgreSQL documentés ; pas de réplication multi-région V1 |
-| **Tests** | Unitaires (Vitest), intégration (Supertest), isolation cross-org, E2E (Playwright) |
-| **Documentation** | OpenAPI, README, ADR |
+| **Tests** | Unitaires (Vitest), HTTP, intégration PostgreSQL, composants frontend |
+| **Documentation** | API_DESIGN, README, ADR |
 
 ---
 
 ## 17. Contraintes produit
 
-- **Stack imposée** : React + TypeScript + Vite + Tailwind + shadcn/ui + Recharts ; Node + Express + TypeScript ; PostgreSQL + Prisma ; JWT + Zod ; Socket.IO + Redis + BullMQ ; Vitest + Supertest + Playwright ; Swagger/OpenAPI + Docker + GitHub Actions + Sentry.
+- **Stack V1** : React + TypeScript + Vite + Tailwind + shadcn/ui + Recharts ; Node + Express + TypeScript ; PostgreSQL + Prisma ; JWT + Zod ; Redis + BullMQ ; Vitest + Supertest + Testing Library.
 - **Architecture** : monolithe modulaire + worker dédié ; microservices exclus.
 - **Langue** : livrables en français, code et identifiants en anglais.
 - **Finalité** : projet portfolio ; aucune commercialisation ni traitement de données réelles en V1.
@@ -832,10 +835,10 @@ Les événements `COMPLETED` et les transactions financières ne sont jamais sup
 | H-05 | Stockage UTC ; affichage TZ événement/organisation ; tests DST |
 | H-06 | Soft delete, anonymisation et effacement définitif distincts |
 | H-07 | BullMQ Must ; Redis infrastructure Must pour BullMQ, cache Should |
-| H-08 | CSV Must ; Excel Should ; exports PDF/Excel/CSV Must |
+| H-08 | CSV Must ; Excel import hors périmètre ; exports PDF/Excel/CSV Must |
 | H-09 | Exports Analyst pseudonymisés par défaut ; PII restreinte |
 | H-10 | Rétention des exports 30 jours par défaut, configurable |
-| H-11 | API key par organisation avec création, rotation, révocation et scopes |
+| H-11 | API Keys administratives avec création, rotation, révocation et scopes ; aucune authentification machine V1 |
 | H-12 | JWT access + refresh avec rotation ; Argon2 ; pas de SSO V1 |
 | H-13 | Dataset synthétique reproductible : ~20 événements, ~50 000 inscriptions, ~30 000 check-ins, ~200 exposants, ~500 stands, 24 mois |
 | H-14 | Aucune PII réelle ; données fictives marquées « données de démonstration » |
@@ -850,13 +853,13 @@ Les décisions Q-01 à Q-14 sont rappelées en **Annexe E**.
 |---|---|---|
 | PostgreSQL + Prisma | Technique | Modèle de données, migrations, tests |
 | BullMQ + Redis | Technique | Imports, exports, purge, workers |
-| Socket.IO | Technique | Module 14 (Should) |
+| Socket.IO | Technique | Hors périmètre V1 |
 | Moteur de génération PDF | Technique | Exports PDF |
 | Stockage objet ou disque sécurisé | Technique | Exports |
-| GitHub Actions | CI | Tests, build, lint |
-| Sentry | Observabilité | Suivi des erreurs |
+| GitHub Actions | Hors périmètre V1 | Aucun workflow actif |
+| Sentry | Hors périmètre V1 | Logs Pino structurés |
 | Dataset synthétique (seed) | Fonctionnel | Démo et tests de performance |
-| OpenAPI | Documentation | Contrat API |
+| OpenAPI exécutable | Hors périmètre V1 | API_DESIGN reste la référence humaine |
 
 ---
 
@@ -870,8 +873,8 @@ Les décisions Q-01 à Q-14 sont rappelées en **Annexe E**.
 - 0 endpoint sans vérification backend de permission.
 - Exports PDF/Excel/CSV fonctionnels et pseudonymisés pour ANALYST.
 - Audit minimal opérationnel sur les 6 catégories.
-- OpenAPI, README et ADR livrés.
-- CI verte (lint, tests, build).
+- API_DESIGN, README et ADR maintenus.
+- Validation locale disponible via lint, tests, build et intégration.
 
 ### 21.2 Critères de qualité
 - Exactitude des KPI vérifiable par tests sur jeux de données de référence.
@@ -940,16 +943,16 @@ Les décisions Q-01 à Q-14 sont rappelées en **Annexe E**.
 - Tests unitaires.
 - Tests d'intégration.
 - Tests d'isolation cross-org.
-- Tests E2E.
-- Documentation OpenAPI.
+- Tests E2E Playwright hors périmètre V1.
+- Documentation API humaine.
 - README.
 - ADR.
-- Docker.
-- GitHub Actions.
+- Docker Compose local pour PostgreSQL/Redis.
+- Images applicatives, CI/CD et déploiement géré hors périmètre V1.
 
 ### 22.2 SHOULD HAVE
-- Socket.IO pour les KPI essentiels en temps réel.
-- Import Excel.
+- Socket.IO pour les KPI essentiels en temps réel — hors périmètre V1.
+- Import Excel — hors périmètre V1.
 - Advanced Analytics.
 - Cache Redis si les performances le justifient.
 - Interface avancée d'audit.
@@ -1227,12 +1230,12 @@ Cette fonctionnalité est hors périmètre V1. Aucun endpoint, payload batch ou 
 | Réf | Décision |
 |---|---|
 | Q-01 | `Registration Confirmation Rate` = `CONFIRMED / (PENDING + CONFIRMED) × 100` ; CANCELLED/WAITLISTED exclus ; N/A si dénominateur nul ; jamais appelé Conversion Rate |
-| Q-02 | Email normalisé non fusionnant ; suggestions ; fusion manuelle OWNER/ADMIN ; traçabilité |
+| Q-02 | Email normalisé non fusionnant ; aucune détection automatique de doublon ; fusion manuelle OWNER/ADMIN ; traçabilité |
 | Q-03 | Statuts inscription : `PENDING`, `CONFIRMED`, `CANCELLED`, `WAITLISTED` |
 | Q-04 | Transaction (`PENDING`, `PAID`, `FAILED`, `CANCELLED`, `PARTIALLY_REFUNDED`, `REFUNDED`) + `Refund` 1..n + plafond ; Gross stable ; Net = Gross − Refunds ; annulation ≠ remboursement |
 | Q-05 | `Transaction.type = TICKET | BOOTH` ; revenus séparés ; remboursement rattaché au type d'origine |
 | Q-06 | BullMQ Must (imports, exports, purge, statuts, idempotence, reprise) |
-| Q-07 | CSV Must / Excel Should / Exports PDF·Excel·CSV Must |
+| Q-07 | CSV Must / Excel import hors périmètre / Exports PDF·Excel·CSV Must |
 | Q-08 | Fenêtre check-in configurable, défaut `[start − 2h, end + 2h]` ; hors fenêtre → invalide + motif + traçabilité ; doublons ; historique |
 | Q-09 | Matrice 5 rôles × modules × actions approuvée le 2026-11-18 (Annexe A), vérifiée backend |
 | Q-10 | Auto-assignation à la création + assignation/réassignation/retrait OWNER/ADMIN |
@@ -1253,7 +1256,7 @@ Cette fonctionnalité est hors périmètre V1. Aucun endpoint, payload batch ou 
 | H-05 | Stockage UTC + TZ événement/organisation + tests DST |
 | H-06 | Soft delete + anonymisation + effacement définitif |
 | H-07 | BullMQ Must ; Redis infra Must, cache Should |
-| H-08 | CSV Must / Excel Should / Exports Must |
+| H-08 | CSV Must / Excel import hors périmètre / Exports Must |
 | H-09 | Exports Analyst pseudonymisés par défaut |
 | H-10 | Rétention exports 30 jours par défaut |
 | H-11 | API key par organisation (rotation, révocation, scopes) |

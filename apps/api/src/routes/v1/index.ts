@@ -32,6 +32,7 @@ import {
   createTransactionsModule,
   type TransactionsModule,
 } from '../../modules/transactions/transactions.module.js';
+import { createExhibitorsModule } from '../../modules/exhibitors/exhibitors.module.js';
 
 export function createV1Router(): Router {
   const router = express.Router();
@@ -47,6 +48,7 @@ export function createV1Router(): Router {
   let importsModule: ImportsModule | undefined;
   let analyticsModule: AnalyticsModule | undefined;
   let exportsModule: ExportsModule | undefined;
+  let exhibitorsRouter: Router | undefined;
 
   // Modules own their Prisma resources and are initialized on first use so that
   // health checks and unrelated routes do not open database connections.
@@ -118,6 +120,31 @@ export function createV1Router(): Router {
   router.use('/reports', (req, res, next) => {
     exportsModule ??= createExportsModule();
     exportsModule.reportsRouter(req, res, next);
+  });
+
+  router.use('/exhibitors', (req, res, next) => {
+    exhibitorsRouter ??= createExhibitorsModule();
+    exhibitorsRouter(req, res, next);
+  });
+
+  router.use('/events/:eventId/exhibitors', (req, res, next) => {
+    exhibitorsRouter ??= createExhibitorsModule();
+    exhibitorsRouter(req, res, next);
+  });
+
+  router.use('/events/:eventId/booths', (req, res, next) => {
+    exhibitorsRouter ??= createExhibitorsModule();
+    exhibitorsRouter(req, res, next);
+  });
+
+  router.use('/events/:eventId/booth-reservations', (req, res, next) => {
+    exhibitorsRouter ??= createExhibitorsModule();
+    exhibitorsRouter(req, res, next);
+  });
+
+  router.use('/booth-reservations', (req, res, next) => {
+    exhibitorsRouter ??= createExhibitorsModule();
+    exhibitorsRouter(req, res, next);
   });
 
   return router;

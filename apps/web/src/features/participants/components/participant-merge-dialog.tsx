@@ -104,8 +104,8 @@ export function ParticipantMergeDialog({
     >
       <div className="space-y-4">
         <div className="rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm leading-5 text-warning">
-          La fusion est irréversible. Le backend refuse la fusion si l’un des participants a déjà
-          des check-ins ou n’est pas actif.
+          La fusion est irréversible. Le backend refuse la fusion si la source possède des check-ins
+          ou un historique financier, ou si une inscription est en conflit avec la cible.
         </div>
 
         {error === null ? null : (

@@ -346,6 +346,7 @@ Titre de page + badge de statut + actions principales
 ### Écran 12 — Exhibitors & Booths
 
 **Objectif :** gérer les exposants, les stands et les réservations.
+**Statut V1 :** implémenté avec listes, formulaires, suppression logique et réservations.
 **Rôles :** O, A ; EM (assignés). AN/V : agrégats via Exhibitor Analytics.
 
 **Structure :** titre ; onglets Exposants / Stands / Réservations ; filtres ; tableau ou grille ; actions.

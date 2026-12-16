@@ -1,6 +1,8 @@
 # TESTING_STRATEGY.md — EventPulse Analytics
 
 **Phase :** 3 — Software Architecture & Database Design
+
+> **Statut V1 :** les références historiques à une suite Playwright complète ou à OpenAPI exécutable ne décrivent pas l'état actuel. Vitest, HTTP, intégration PostgreSQL et Testing Library sont les niveaux réellement disponibles.
 **Version :** 1.0
 **Date :** 2026-11-18
 **Outils :** Vitest, Supertest, Testing Library, MSW, Playwright
@@ -28,9 +30,9 @@ La couverture de code est un indicateur, jamais une finalité. La priorité est 
 |---|---|---|---|
 | Unitaires | Vitest | Élevé | Aucune |
 | Intégration backend | Vitest + Supertest + PostgreSQL réel | Moyen | Docker |
-| Contrats | Vitest + OpenAPI | Faible | API démarrée |
+| Contrats | Vitest + HTTP | Faible | API démarrée ; OpenAPI exécutable hors périmètre |
 | Composants web | Vitest + Testing Library + MSW | Moyen | Aucune |
-| E2E | Playwright | Faible, ciblé | Stack complète |
+| E2E | Hors périmètre V1 | Aucun | Playwright non configuré |
 | Performance | Script dédié, non bloquant | Ponctuel | Dataset de démonstration |
 
 **Choix :**

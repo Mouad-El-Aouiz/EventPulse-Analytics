@@ -87,6 +87,11 @@ const CheckInDetailPage = lazy(() =>
     default: module.CheckInDetailPage,
   })),
 );
+const ExhibitorsPage = lazy(() =>
+  import('@/features/exhibitors/pages/exhibitors-page').then((module) => ({
+    default: module.ExhibitorsPage,
+  })),
+);
 const AnalyticsEventsPage = lazy(() =>
   import('@/features/analytics/pages/analytics-events-page').then((module) => ({
     default: module.AnalyticsEventsPage,
@@ -293,6 +298,15 @@ export function App() {
             element={
               <RequireCapability capability="checkins.view">
                 <CheckInDetailPage />
+              </RequireCapability>
+            }
+          />
+
+          <Route
+            path="/exhibitors"
+            element={
+              <RequireCapability capability="exhibitors.view">
+                <ExhibitorsPage />
               </RequireCapability>
             }
           />

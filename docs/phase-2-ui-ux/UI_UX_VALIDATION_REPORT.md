@@ -1,5 +1,7 @@
 # UI_UX_VALIDATION_REPORT.md — EventPulse Analytics
 
+> **Statut V1 :** les validations historiques de Socket.IO, Excel, Playwright ou CRUD exposants sont interprétées avec `docs/V1_SCOPE.md`.
+
 **Phase :** 2 — UI/UX Design Essentials
 
 **Version :** 1.0

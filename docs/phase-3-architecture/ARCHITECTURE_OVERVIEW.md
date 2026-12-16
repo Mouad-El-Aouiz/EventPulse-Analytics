@@ -1,5 +1,7 @@
 # ARCHITECTURE_OVERVIEW.md — EventPulse Analytics
 
+> **Statut V1 :** les sections historiques concernant Socket.IO, OpenAPI exécutable, CI/CD, Sentry, Playwright ou le déploiement applicatif sont supersédées. Le périmètre actif est centralisé dans `docs/V1_SCOPE.md`.
+
 **Phase :** 3 — Software Architecture & Database Design
 
 **Version :** 1.0
@@ -145,11 +147,11 @@ flowchart TB
 | SQL avancé | Requêtes paramétrées + migrations SQL | Contraintes partielles, triggers, index trigram |
 | Base | PostgreSQL 16 | Modèle relationnel |
 | Files | Redis + BullMQ | Imports, exports, purge |
-| Temps réel | Socket.IO | Invalidation des KPI, Should |
+| Temps réel | Hors périmètre V1 | Aucun module actif |
 | Auth | JWT + refresh rotation, Argon2id | Sessions et RBAC |
-| Tests | Vitest, Supertest, Playwright | Unités, API, E2E |
-| Docs | OpenAPI 3.1, ADR | Contrats et décisions |
-| DevOps | Docker, Docker Compose, GitHub Actions, Sentry | Exécution locale, CI, observabilité |
+| Tests | Vitest, Supertest | Unités, HTTP, intégration PostgreSQL |
+| Docs | API_DESIGN, ADR | Contrats humains et décisions |
+| DevOps | Docker Compose local | PostgreSQL, Redis, Redis-test |
 
 ---
 

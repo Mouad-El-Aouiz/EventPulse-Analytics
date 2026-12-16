@@ -455,6 +455,8 @@ Format unique Problem Details :
 | DELETE | `/exhibitors/{exhibitorId}` | Soft delete | ✓ | ✓ | — | — | — |
 | GET | `/events/{eventId}/booths` | Liste des stands | ✓ | ✓ | ◐ | — | — |
 | POST | `/events/{eventId}/booths` | Créer un stand | ✓ | ✓ | ◐ | — | — |
+| GET | `/events/{eventId}/exhibitors` | Liste des exposants pour un événement | ✓ | ✓ | ◐ | — | — |
+| GET | `/events/{eventId}/booths/{boothId}` | Détail d'un stand | ✓ | ✓ | ◐ | — | — |
 | PATCH | `/events/{eventId}/booths/{boothId}` | Modifier | ✓ | ✓ | ◐ | — | — |
 | DELETE | `/events/{eventId}/booths/{boothId}` | Soft delete | ✓ | ✓ | — | — | — |
 | GET | `/events/{eventId}/booth-reservations` | Réservations | ✓ | ✓ | ◐ | — | — |

@@ -122,30 +122,24 @@ export function createV1Router(): Router {
     exportsModule.reportsRouter(req, res, next);
   });
 
-  router.use('/exhibitors', (req, res, next) => {
+  // Exhibitors routes use complete paths internally, so dispatch the
+  // router without a mount prefix. Keep initialization lazy.
+  router.use((req, res, next) => {
+    const path = req.path;
+
+    const isExhibitorsPath =
+      /^\/exhibitors(?:\/|$)/.test(path) ||
+      /^\/events\/[^/]+\/(?:exhibitors|booths|booth-reservations)(?:\/|$)/.test(path) ||
+      /^\/booth-reservations(?:\/|$)/.test(path);
+
+    if (!isExhibitorsPath) {
+      return next();
+    }
+
     exhibitorsRouter ??= createExhibitorsModule();
     exhibitorsRouter(req, res, next);
   });
 
-  router.use('/events/:eventId/exhibitors', (req, res, next) => {
-    exhibitorsRouter ??= createExhibitorsModule();
-    exhibitorsRouter(req, res, next);
-  });
-
-  router.use('/events/:eventId/booths', (req, res, next) => {
-    exhibitorsRouter ??= createExhibitorsModule();
-    exhibitorsRouter(req, res, next);
-  });
-
-  router.use('/events/:eventId/booth-reservations', (req, res, next) => {
-    exhibitorsRouter ??= createExhibitorsModule();
-    exhibitorsRouter(req, res, next);
-  });
-
-  router.use('/booth-reservations', (req, res, next) => {
-    exhibitorsRouter ??= createExhibitorsModule();
-    exhibitorsRouter(req, res, next);
-  });
 
   return router;
 }

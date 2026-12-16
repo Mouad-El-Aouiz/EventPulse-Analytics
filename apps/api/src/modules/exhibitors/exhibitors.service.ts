@@ -19,6 +19,7 @@ import {
   boothUnavailableError,
   exhibitorInUseError,
   exhibitorNotFoundError,
+  boothConcurrentModificationError
 } from './exhibitors.errors.js';
 import type { ExhibitorsRepository } from './exhibitors.repository.js';
 import type {
@@ -63,7 +64,7 @@ export interface ExhibitorsServiceOptions {
 }
 
 export class ExhibitorsService {
-  constructor(private readonly options: ExhibitorsServiceOptions) {}
+  constructor(private readonly options: ExhibitorsServiceOptions) { }
 
   private assertEventManager(actor: ActorContext, event: { managerMembershipId: string | null }) {
     if (actor.role === 'EVENT_MANAGER' && event.managerMembershipId !== actor.membershipId) {
@@ -106,9 +107,9 @@ export class ExhibitorsService {
       nextCursor:
         hasMore && last
           ? encodeCursor(
-              sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
-              last.id,
-            )
+            sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
+            last.id,
+          )
           : null,
     };
   }
@@ -147,9 +148,9 @@ export class ExhibitorsService {
       nextCursor:
         hasMore && last
           ? encodeCursor(
-              sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
-              last.id,
-            )
+            sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
+            last.id,
+          )
           : null,
     };
   }
@@ -249,9 +250,9 @@ export class ExhibitorsService {
       nextCursor:
         hasMore && last
           ? encodeCursor(
-              query.sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.code,
-              last.id,
-            )
+            query.sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.code,
+            last.id,
+          )
           : null,
     };
   }
@@ -304,6 +305,7 @@ export class ExhibitorsService {
     }
   }
 
+
   async updateBooth(
     actor: ActorContext,
     eventId: string,
@@ -311,40 +313,72 @@ export class ExhibitorsService {
     body: UpdateBoothBody,
     metadata: RequestMetadata,
   ): Promise<BoothView> {
-    if (actor.role === 'ANALYST' || actor.role === 'VIEWER') throw forbiddenError();
-    const event = await this.options.repository.findEvent(actor.organizationId, eventId);
-    if (event === null) throw eventNotFoundError();
-    this.assertEventManager(actor, event);
-    const booth = await this.options.repository.findBooth(actor.organizationId, eventId, boothId);
-    if (booth === null) throw boothNotFoundError();
-    if (body.status === 'RESERVED') throw boothStatusReservedError();
-    if (body.status === 'UNAVAILABLE') {
-      const active = await this.options.repository.countActiveBoothReservations(
-        actor.organizationId,
-        boothId,
-      );
-      if (active > 0) throw boothInUseError();
+    if (actor.role === 'ANALYST' || actor.role === 'VIEWER') {
+      throw forbiddenError();
     }
-    try {
-      const updated = await this.options.repository.updateBooth(
-        actor.organizationId,
-        boothId,
-        body,
-      );
-      await this.audit(actor, metadata, 'BOOTH_UPDATED', boothId);
-      return this.toBoothView(updated);
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        (error as { code?: unknown }).code === 'P2002'
-      ) {
-        throw boothCodeConflictError();
-      }
-      throw error;
-    }
+
+    const updated = await this.options.unitOfWork
+      .runSerializable(async (tx) => {
+        const event = await this.options.repository.findEvent(
+          actor.organizationId,
+          eventId,
+          tx,
+        );
+
+        if (event === null) throw eventNotFoundError();
+        this.assertEventManager(actor, event);
+
+        const booth = await this.options.repository.findBooth(
+          actor.organizationId,
+          eventId,
+          boothId,
+          tx,
+        );
+
+        if (booth === null) throw boothNotFoundError();
+
+        if (body.status === 'RESERVED') {
+          throw boothStatusReservedError();
+        }
+
+        // RESERVED must remain the status while an active reservation exists.
+        if (body.status !== undefined) {
+          const active = await this.options.repository.countActiveBoothReservations(
+            actor.organizationId,
+            boothId,
+            tx,
+          );
+
+          if (active > 0) throw boothInUseError();
+        }
+
+        return this.options.repository.updateBooth(
+          actor.organizationId,
+          boothId,
+          body,
+          tx,
+        );
+      })
+      .catch((error: unknown) => {
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error
+        ) {
+          const code = (error as { code?: unknown }).code;
+
+          if (code === 'P2002') throw boothCodeConflictError();
+          if (code === 'P2034') throw boothConcurrentModificationError();
+        }
+
+        throw error;
+      });
+
+    await this.audit(actor, metadata, 'BOOTH_UPDATED', boothId);
+
+    return this.toBoothView(updated);
   }
+
 
   async removeBooth(
     actor: ActorContext,
@@ -412,6 +446,7 @@ export class ExhibitorsService {
     metadata: RequestMetadata,
   ): Promise<BoothReservationView> {
     if (actor.role === 'ANALYST' || actor.role === 'VIEWER') throw forbiddenError();
+
     let reservation;
     try {
       reservation = await this.options.unitOfWork.runSerializable(async (tx) => {
@@ -454,25 +489,33 @@ export class ExhibitorsService {
           },
           tx,
         );
+
         await this.options.repository.updateBooth(
           actor.organizationId,
           booth.id,
           { status: 'RESERVED' },
           tx,
         );
+
         return created;
       });
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        (error as { code?: unknown }).code === 'P2002'
-      ) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? (error as { code?: unknown }).code
+          : undefined;
+
+      if (code === 'P2002') {
         throw boothAlreadyReservedError();
       }
+
+      if (code === 'P2034') {
+        throw boothConcurrentModificationError();
+      }
+
       throw error;
     }
+
     await this.audit(actor, metadata, 'BOOTH_RESERVATION_CREATED', reservation.id);
     return this.toReservationView(reservation);
   }

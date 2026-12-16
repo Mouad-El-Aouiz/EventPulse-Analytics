@@ -30,7 +30,12 @@ export function createAuthRouter(dependencies: AuthRouteDependencies): Router {
     next();
   });
 
-  router.post('/login', validateRequest({ body: loginBodySchema }), controller.login);
+  router.post(
+  '/login',
+  dependencies.requireOrigin,
+  validateRequest({ body: loginBodySchema }),
+  controller.login,
+);
 
   router.post(
     '/refresh',

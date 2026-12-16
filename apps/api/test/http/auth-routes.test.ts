@@ -172,6 +172,7 @@ describe('auth HTTP routes', () => {
   it('POST /login returns a token response and sets a scoped refresh cookie', async () => {
     const response = await request(app)
       .post('/api/v1/auth/login')
+      .set('Origin', ORIGIN)
       .set('User-Agent', 'vitest')
       .send({ email: 'User@Example.com', password: 'secret' });
 
@@ -192,9 +193,33 @@ describe('auth HTTP routes', () => {
   it('POST /login validates the body and never calls the service on errors', async () => {
     const response = await request(app)
       .post('/api/v1/auth/login')
+      .set('Origin', ORIGIN)
       .send({ email: 'not-an-email', password: 'secret', extra: true });
 
     expect(response.status).toBe(400);
+    expect(service.login).not.toHaveBeenCalled();
+  });
+
+  it('POST /login rejects a missing or disallowed origin', async () => {
+    const missingOrigin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'user@example.com', password: 'secret' });
+
+    expect(missingOrigin.status).toBe(403);
+    expect(missingOrigin.body).toMatchObject({
+      code: 'AUTH_ORIGIN_FORBIDDEN',
+    });
+    expect(service.login).not.toHaveBeenCalled();
+
+    const disallowedOrigin = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Origin', 'https://malicious.example')
+      .send({ email: 'user@example.com', password: 'secret' });
+
+    expect(disallowedOrigin.status).toBe(403);
+    expect(disallowedOrigin.body).toMatchObject({
+      code: 'AUTH_ORIGIN_FORBIDDEN',
+    });
     expect(service.login).not.toHaveBeenCalled();
   });
 

@@ -103,11 +103,17 @@ export class LocalPrivateStorage implements PrivateStorage {
   }
 
   async exists(key: string): Promise<boolean> {
+    const target = this.resolvePath(key);
+
     try {
-      await stat(this.resolvePath(key));
+      await stat(target);
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false;
+      }
+
+      throw error;
     }
   }
 

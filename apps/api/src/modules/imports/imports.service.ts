@@ -99,7 +99,7 @@ export function importIdempotencyKey(
 }
 
 export class ImportsService {
-  constructor(private readonly options: ImportsServiceOptions) {}
+  constructor(private readonly options: ImportsServiceOptions) { }
 
   async preview(actor: ActorContext, upload: ImportUpload): Promise<ImportPreviewResult> {
     const fields = this.parseFields(upload.fields);
@@ -334,7 +334,11 @@ export class ImportsService {
       type: record.type,
     });
 
-    const query = buildSignedQuery(ERROR_REPORT_RESOURCE, record.id);
+    const query = buildSignedQuery(
+      ERROR_REPORT_RESOURCE,
+      record.id,
+      this.options.clock.now(),
+    );
     return `/api/v1/imports/${record.id}/errors/content?${query}`;
   }
 
@@ -592,10 +596,10 @@ export class ImportsService {
         eventId === null
           ? []
           : await this.options.repository.findRegistrationsByEmails(
-              organizationId,
-              eventId,
-              emails,
-            );
+            organizationId,
+            eventId,
+            emails,
+          );
       const registeredEmails = new Set(
         registrations.map((item) => item.participant.email.toLowerCase()),
       );

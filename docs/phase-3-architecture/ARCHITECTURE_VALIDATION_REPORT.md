@@ -92,15 +92,15 @@ Ce rapport clôt la Phase 3. Il vérifie :
 | 3 | Événements & billets | Must | `events` | events, tickets | `/events/*`, écrans Événements |
 | 4 | Participants | Must | `attendees` | participants | `/participants/*` |
 | 5 | Inscriptions | Must | `attendees` | registrations | `/registrations/*` |
-| 6 | Imports | Must (Excel Should) | `imports` | imports | `/imports/*`, `/ingestion/*`, `/ingestion` |
+| 6 | Imports CSV | Must | `imports` | imports | `/imports/*`, `/ingestion/*`, `/ingestion` |
 | 7 | Paiements & remboursements | Must | `finance` | transactions, refunds | `/transactions/*`, `/refunds/*`, `/payments` |
 | 8 | Check-ins | Must | `checkins` | check_ins | `/check-ins/*` |
-| 9 | Exposants & stands | Must | `exhibitors` | exhibitors, booths, booth_reservations | `/exhibitors/*`, `/events/{id}/booths` |
+| 9 | Exposants & stands | Must | `exhibitors`, `booths`, `booth_reservations` | CRUD exposants, stands et réservations implémentés | `/exhibitors`, `/events/{id}/booths`, `/booth-reservations` |
 | 10 | Dashboards | Must | `analytics` | lecture seule | `/analytics/*`, `/overview` |
 | 11 | Analytics événements / revenus / audience / exposants | Must | `analytics` | lecture seule | `/analytics/events`, `/revenue`, `/audience`, `/exhibitors` |
 | 12 | Advanced Analytics | Should | `analytics` (sous-ensemble) | lecture seule | `/analytics/advanced` |
 | 13 | Reports & exports | Must | `reporting` | exports | `/reports`, `/exports/*` |
-| 14 | Temps réel | Should | `realtime` | aucune entité | Socket.IO, indicateur « En direct » |
+| 14 | Temps réel | Hors périmètre V1 | aucun module réel | aucune entité | Aucun |
 | 15 | Administration, rôles, audit | Must | `organizations`, `audit` | audit_logs | `/admin/*` |
 
 **Résultat :** les 15 modules sont couverts. Aucun module n'est orphelin, aucun module hors périmètre n'apparaît.

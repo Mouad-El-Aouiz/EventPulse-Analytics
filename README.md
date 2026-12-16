@@ -1,12 +1,10 @@
 # EventPulse Analytics
 
-Backend Foundation — Phase 4A.3.2
+EventPulse Analytics est un monolithe modulaire SaaS B2B pour la gestion opérationnelle d'événements et l'analytique.
 
-EventPulse Analytics est une plateforme SaaS B2B de gestion événementielle et d'analytique destinée aux organisateurs de salons professionnels, d'expositions, de conférences et de workshops.
+L'application comprend un backend Express/TypeScript, une interface React/TypeScript, PostgreSQL/Prisma, Redis/BullMQ et des workers séparés. Elle couvre les organisations, événements, participants, inscriptions, paiements, remboursements, check-ins, imports CSV, exports, analytiques et audit.
 
-La vision produit est de centraliser les données opérationnelles de plusieurs événements dans un référentiel isolé par organisation, de calculer des KPI auditables et de produire des tableaux de bord, rapports et exports. Le backend présent dans ce dépôt constitue le socle technique de cette plateforme.
-
-> **Statut actuel :** le modèle de données métier et ses migrations sont implémentés. Les repositories, les fonctionnalités métier, l'authentification, les analytiques et le frontend ne le sont pas encore.
+> **Périmètre V1 :** les fonctionnalités hors périmètre sont centralisées dans [Périmètre V1](docs/V1_SCOPE.md). Ce document doit être utilisé avant toute nouvelle extension du produit.
 
 ## Stack technique
 
@@ -581,16 +579,8 @@ Le processus n'appelle pas `process.exit()` lors d'un arrêt normal ; il se term
 - tests unitaires, HTTP et d'intégration PostgreSQL avec Vitest et Supertest ;
 - ESLint et Prettier.
 
-### Non implémenté à ce stade
+### Hors périmètre V1
 
-- seeds et modules métier (événements, participants, inscriptions, billets, paiements, check-ins, exposants, stands) ;
-- RBAC, guards d'autorisation par ressource et politiques d'accès fines ;
-- envoi réel d'emails transactionnels (seul `NullMailPort` existe ; la livraison est désactivée et signalée via `/health/ready`) ;
-- Outbox d'audit durable et worker de purge des sessions/jetons ;
-- KPI, analytiques, rapports et exports ;
-- files d'attente et workers ;
-- temps réel ;
-- frontend ;
-- CI/CD et déploiement.
+Machine Ingestion, email réel, Socket.IO, OpenAPI exécutable, CI/CD, déploiement applicatif, Excel/XLSX, CRUD exposants complet, Playwright E2E complet, Sentry, reset recruteur automatique et autres éléments sont documentés dans [Périmètre V1](docs/V1_SCOPE.md).
 
-Les prochaines étapes consistent à construire les modules métier, le RBAC et l'envoi d'emails sur ce socle. Les documents disponibles sous `docs/` décrivent la conception cible ; ils ne signifient pas que les fonctionnalités correspondantes sont toutes déjà opérationnelles.
+Les API Keys sont conservées comme ressources administratives. Elles ne fournissent aucune authentification externe machine en V1.

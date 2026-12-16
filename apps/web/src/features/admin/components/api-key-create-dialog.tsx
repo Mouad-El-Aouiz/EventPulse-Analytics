@@ -38,7 +38,7 @@ export function ApiKeyCreateDialog({
     <Dialog
       open
       title="Créer une clé d’API"
-      description="La clé permet l’ingestion de données pour l’organisation active. Le secret ne sera affiché qu’une seule fois."
+      description="Cette ressource administrative appartient à l’organisation active. Elle ne fournit aucune authentification machine externe. Le secret ne sera affiché qu’une seule fois."
       onClose={() => {
         if (!isSubmitting) {
           onClose();
@@ -105,8 +105,8 @@ export function ApiKeyCreateDialog({
             {API_KEY_SCOPE}
           </code>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Seul le scope d’ingestion est disponible. Les autres opérations restent protégées par
-            authentification utilisateur.
+            Le scope historique <code>ingestion:write</code> est conservé pour compatibilité
+            administrative. Il n’autorise aucune route machine externe en V1.
           </p>
         </div>
 

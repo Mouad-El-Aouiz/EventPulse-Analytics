@@ -803,6 +803,8 @@ export class AuthService {
     normalizedEmail: string,
     context: RequestMetadata,
   ): Promise<void> {
+    await this.options.passwordResetService.assertMailAvailable();
+
     const accountDecision = await this.options.rateLimiter.consume(
       FORGOT_ACCOUNT_SCOPE,
       [normalizedEmail],

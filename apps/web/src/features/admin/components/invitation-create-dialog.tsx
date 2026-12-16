@@ -44,7 +44,7 @@ export function InvitationCreateDialog({
     <Dialog
       open
       title="Inviter un membre"
-      description="Un email d’invitation est envoyé immédiatement. Le rôle sera appliqué à l’acceptation."
+      description="Création d’une invitation sécurisée. En V1, aucun fournisseur réel d’email n’est configuré : l’envoi par email n’est pas disponible."
       onClose={() => {
         if (!isSubmitting) {
           onClose();
@@ -56,7 +56,7 @@ export function InvitationCreateDialog({
             Annuler
           </Button>
           <Button type="submit" form="invitation-create-form" loading={isSubmitting}>
-            Envoyer l’invitation
+            Créer l’invitation
           </Button>
         </>
       }

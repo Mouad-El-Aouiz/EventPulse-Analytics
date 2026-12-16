@@ -51,7 +51,8 @@ export function ApiKeySecretDialog({
       <div className="space-y-4">
         {replacedKeyId === undefined ? null : (
           <p className="rounded-md border border-info-border bg-info-soft px-3 py-2 text-sm text-info">
-            L’ancienne clé a été révoquée immédiatement. Remplacez-la dans vos intégrations.
+            L’ancienne clé a été révoquée immédiatement. Mettez à jour toute référence
+            administrative connue.
           </p>
         )}
 

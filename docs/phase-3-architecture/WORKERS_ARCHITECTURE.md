@@ -1,5 +1,7 @@
 # WORKERS_ARCHITECTURE.md — EventPulse Analytics
 
+> **Statut V1 :** le serveur réalise les imports, exports et maintenances existants. Progression Socket.IO, Sentry et workers Machine Ingestion sont hors périmètre.
+
 **Phase :** 3 — Software Architecture & Database Design
 **Version :** 1.0
 **Date :** 2026-11-18
@@ -169,7 +171,7 @@ Le worker ne contourne jamais les services : il appelle leurs interfaces d'impor
 ### 4.8 Compteurs
 
 - `totalRows`, `processedRows`, `successRows`, `errorRows` mis à jour dans la transaction finale.
-- La progression fine (pourcentage) est diffusée via `job.updateProgress` et relayée par Socket.IO ou polling.
+- La progression fine en pourcentage et sa diffusion temps réel sont hors périmètre V1 ; l'état reste limité aux statuts définis.
 - Une incohérence de compteurs est un défaut bloquant en test.
 
 ---
@@ -318,7 +320,7 @@ Ces erreurs passent l'entité en `FAILED` immédiatement et ne consomment pas le
 - Pas de table DLQ dédiée.
 - Les jobs échoués restent dans l'ensemble `failed` de BullMQ.
 - L'entité `imports` ou `exports` porte le statut, le code et le message borné.
-- Une alerte Sentry est émise après épuisement.
+- Sentry est hors périmètre V1 ; les échecs sont journalisés avec Pino.
 - Une reprise manuelle consiste à créer une nouvelle demande, jamais à modifier l'entité terminée.
 
 ---
@@ -414,7 +416,7 @@ Aucun log ne contient de PII brute ni de contenu de fichier.
 | Élément | Source |
 |---|---|
 | Imports asynchrones | BR-IMP-001, Q-06 |
-| CSV Must / Excel Should | Q-07, H-08 |
+| CSV Must / Excel import hors périmètre | Q-07, H-08 |
 | Idempotence imports | BR-IMP-004 |
 | Exports PDF/Excel/CSV | Q-07 |
 | Expiration 30 jours | Q-14, H-10 |

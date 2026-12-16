@@ -1,5 +1,7 @@
 # ADR.md — Architectural Decision Records
 
+> **Statut V1 :** les ADR historiques sur Socket.IO, OpenAPI, Sentry et CI/CD restent historiques. Les implémentations correspondantes sont hors périmètre V1 selon `docs/V1_SCOPE.md`.
+
 **Phase :** 3 — Software Architecture & Database Design
 
 **Version :** 1.0

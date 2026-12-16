@@ -53,7 +53,7 @@ export function boothInUseError(): AppError {
     statusCode: 409,
     code: 'EXH_BOOTH_IN_USE',
     publicDetail:
-      'Release all active reservations before deleting or marking the booth unavailable.',
+  'A booth with an active reservation must remain RESERVED. Release the reservation before changing its status or deleting the booth.',
   });
 }
 
@@ -78,5 +78,13 @@ export function boothReservationAlreadyReleasedError(): AppError {
     statusCode: 409,
     code: 'EXH_RESERVATION_ALREADY_RELEASED',
     publicDetail: 'The reservation is already released.',
+  });
+}
+
+export function boothConcurrentModificationError(): AppError {
+  return new AppError('The booth was modified concurrently', {
+    statusCode: 409,
+    code: 'EXH_BOOTH_CONCURRENT_MODIFICATION',
+    publicDetail: 'The booth changed while this request was being processed. Reload it and try again.',
   });
 }

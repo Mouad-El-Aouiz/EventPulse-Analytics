@@ -15,3 +15,6 @@ coverage/
 Thumbs.db
 .idea/
 .vscode/
+
+# Runtime storage (uploaded/imported files and generated artifacts)
+apps/api/.storage/

@@ -22,7 +22,7 @@ const state = vi.hoisted(() => {
     logger,
     client,
     runtime,
-    createRuntime: vi.fn(() => runtime),
+    createRuntime: vi.fn(async () => runtime),
     registerProcessors: vi.fn(),
     closeQueues: vi.fn(async () => undefined),
     closeRedis: vi.fn(async () => undefined),
@@ -62,8 +62,7 @@ function customLogger(): Logger {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.createRuntime.mockImplementation(() => state.runtime);
-  state.client.$connect.mockResolvedValue(undefined);
+  state.createRuntime.mockImplementation(async () => state.runtime); state.client.$connect.mockResolvedValue(undefined);
   state.client.$disconnect.mockResolvedValue(undefined);
   state.runtime.close.mockResolvedValue(undefined);
   state.closeQueues.mockResolvedValue(undefined);
@@ -136,6 +135,21 @@ describe('startWorker', () => {
 });
 
 describe('worker shutdown', () => {
+  it('leaves shared resources open when the caller owns their lifecycle', async () => {
+    const handle = await startWorker({
+      role: 'imports',
+      connectDatabase: false,
+      ownsSharedResources: false,
+    });
+
+    await handle.shutdown('combined-process-test');
+
+    expect(state.runtime.close).toHaveBeenCalledTimes(1);
+    expect(state.closeQueues).not.toHaveBeenCalled();
+    expect(state.closeRedis).not.toHaveBeenCalled();
+    expect(state.client.$disconnect).not.toHaveBeenCalled();
+  });
+
   it('closes the runtime, queues, redis and database exactly once', async () => {
     const handle = await startWorker({ role: 'imports' });
 
@@ -165,7 +179,9 @@ describe('worker shutdown', () => {
 
     await expect(handle.shutdown('test')).resolves.toBeUndefined();
 
-    expect(state.closeQueues).not.toHaveBeenCalled();
+    expect(state.closeQueues).toHaveBeenCalledTimes(1);
+    expect(state.closeRedis).toHaveBeenCalledTimes(1);
+    expect(state.client.$disconnect).toHaveBeenCalledTimes(1);
     expect(state.logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ errorMessage: 'close failed', role: 'imports' }),
       'Worker shutdown failed',

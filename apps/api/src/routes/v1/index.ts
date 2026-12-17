@@ -140,6 +140,5 @@ export function createV1Router(): Router {
     exhibitorsRouter(req, res, next);
   });
 
-
   return router;
 }

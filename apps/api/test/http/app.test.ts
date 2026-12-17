@@ -1,4 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from 'express';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pino, { type Logger } from 'pino';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -119,6 +122,36 @@ describe('createApp', () => {
     const response = await request(app).get('/health');
 
     expect(response.status).toBe(200);
+  });
+
+  it('serves the built frontend and falls back to index.html for client routes', async () => {
+    const frontendAssetsPath = await mkdtemp(join(tmpdir(), 'eventpulse-web-'));
+
+    try {
+      await mkdir(join(frontendAssetsPath, 'assets'));
+      await writeFile(
+        join(frontendAssetsPath, 'index.html'),
+        '<!doctype html><html><body><div id="root">EventPulse UI</div></body></html>',
+      );
+      await writeFile(join(frontendAssetsPath, 'assets', 'app.js'), 'console.log("eventpulse");');
+
+      const app = createApp({ frontendAssetsPath });
+      const root = await request(app).get('/');
+      const clientRoute = await request(app).get('/events/overview');
+      const asset = await request(app).get('/assets/app.js');
+      const missingApiRoute = await request(app).get('/api/v1/does-not-exist');
+
+      expect(root.status).toBe(200);
+      expect(root.text).toContain('EventPulse UI');
+      expect(clientRoute.status).toBe(200);
+      expect(clientRoute.text).toContain('EventPulse UI');
+      expect(asset.status).toBe(200);
+      expect(asset.text).toContain('console.log("eventpulse")');
+      expect(missingApiRoute.status).toBe(404);
+      expect(missingApiRoute.headers['content-type']).toContain(PROBLEM_DETAILS_CONTENT_TYPE);
+    } finally {
+      await rm(frontendAssetsPath, { recursive: true, force: true });
+    }
   });
 
   it('uses the default logger when no logger is provided', async () => {

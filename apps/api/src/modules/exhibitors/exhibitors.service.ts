@@ -19,7 +19,7 @@ import {
   boothUnavailableError,
   exhibitorInUseError,
   exhibitorNotFoundError,
-  boothConcurrentModificationError
+  boothConcurrentModificationError,
 } from './exhibitors.errors.js';
 import type { ExhibitorsRepository } from './exhibitors.repository.js';
 import type {
@@ -64,7 +64,7 @@ export interface ExhibitorsServiceOptions {
 }
 
 export class ExhibitorsService {
-  constructor(private readonly options: ExhibitorsServiceOptions) { }
+  constructor(private readonly options: ExhibitorsServiceOptions) {}
 
   private assertEventManager(actor: ActorContext, event: { managerMembershipId: string | null }) {
     if (actor.role === 'EVENT_MANAGER' && event.managerMembershipId !== actor.membershipId) {
@@ -107,9 +107,9 @@ export class ExhibitorsService {
       nextCursor:
         hasMore && last
           ? encodeCursor(
-            sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
-            last.id,
-          )
+              sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
+              last.id,
+            )
           : null,
     };
   }
@@ -148,9 +148,9 @@ export class ExhibitorsService {
       nextCursor:
         hasMore && last
           ? encodeCursor(
-            sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
-            last.id,
-          )
+              sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.name,
+              last.id,
+            )
           : null,
     };
   }
@@ -250,9 +250,9 @@ export class ExhibitorsService {
       nextCursor:
         hasMore && last
           ? encodeCursor(
-            query.sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.code,
-            last.id,
-          )
+              query.sort.replace(/^-/, '') === 'createdAt' ? last.createdAt : last.code,
+              last.id,
+            )
           : null,
     };
   }
@@ -305,7 +305,6 @@ export class ExhibitorsService {
     }
   }
 
-
   async updateBooth(
     actor: ActorContext,
     eventId: string,
@@ -319,11 +318,7 @@ export class ExhibitorsService {
 
     const updated = await this.options.unitOfWork
       .runSerializable(async (tx) => {
-        const event = await this.options.repository.findEvent(
-          actor.organizationId,
-          eventId,
-          tx,
-        );
+        const event = await this.options.repository.findEvent(actor.organizationId, eventId, tx);
 
         if (event === null) throw eventNotFoundError();
         this.assertEventManager(actor, event);
@@ -352,19 +347,10 @@ export class ExhibitorsService {
           if (active > 0) throw boothInUseError();
         }
 
-        return this.options.repository.updateBooth(
-          actor.organizationId,
-          boothId,
-          body,
-          tx,
-        );
+        return this.options.repository.updateBooth(actor.organizationId, boothId, body, tx);
       })
       .catch((error: unknown) => {
-        if (
-          typeof error === 'object' &&
-          error !== null &&
-          'code' in error
-        ) {
+        if (typeof error === 'object' && error !== null && 'code' in error) {
           const code = (error as { code?: unknown }).code;
 
           if (code === 'P2002') throw boothCodeConflictError();
@@ -378,7 +364,6 @@ export class ExhibitorsService {
 
     return this.toBoothView(updated);
   }
-
 
   async removeBooth(
     actor: ActorContext,

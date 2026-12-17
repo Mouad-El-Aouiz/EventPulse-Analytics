@@ -61,7 +61,7 @@ async function occupyAvailablePort(): Promise<{ server: Server; port: number }> 
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, () => resolve());
+    server.listen(0, '0.0.0.0', () => resolve());
   });
 
   const address = server.address() as AddressInfo;
@@ -232,6 +232,22 @@ describe('server lifecycle', () => {
         port: handle.port,
       }),
     );
+  });
+
+  it('does not close shared resources when the caller owns their lifecycle', async () => {
+    const { logger } = createCapturedLogger();
+    const disconnect = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const flushAudits = vi.fn(async () => ({ drained: true, pending: 0 }));
+    const handle = await startTestServer(logger, {
+      database: createDatabaseLifecycle({ disconnect }),
+      flushAudits,
+      ownsSharedResources: false,
+    });
+
+    await handle.shutdown('combined-process-test');
+
+    expect(flushAudits).toHaveBeenCalledTimes(1);
+    expect(disconnect).not.toHaveBeenCalled();
   });
 
   it('rejects startup when the database connection fails', async () => {
@@ -410,7 +426,7 @@ describe('server lifecycle', () => {
       port: handle.port,
       path: '/hold',
     });
-    clientRequest.on('error', () => {});
+    clientRequest.on('error', () => { });
 
     await requestStarted;
     await handle.shutdown('timeout-test');

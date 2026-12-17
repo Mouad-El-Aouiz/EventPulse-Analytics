@@ -12,7 +12,7 @@ Les versions exactes des dépendances sont définies dans `package.json` et `pac
 
 | Composant      | État         | Usage actuel                                              |
 | -------------- | ------------ | --------------------------------------------------------- |
-| Node.js 22.x   | Intégré      | Runtime du backend                                        |
+| Node.js 22.24.0 | Intégré      | Runtime du backend                                        |
 | TypeScript     | Intégré      | Code source strict, modules ESM et résolution `NodeNext`  |
 | Express 5      | Intégré      | Application HTTP                                          |
 | Zod            | Intégré      | Validation de la configuration d'environnement            |
@@ -29,11 +29,11 @@ Les versions exactes des dépendances sont définies dans `package.json` et `pac
 | Prisma 5.x     | Intégré      | Client PostgreSQL, génération et connexion                |
 | Docker Compose | Intégré      | Service PostgreSQL de développement                       |
 
-Le schéma de données métier et son historique de migrations sont présents. Les repositories, l'authentification et les fonctionnalités métier ne font pas partie de l'état actuel du code.
+Le dépôt contient l’API Express, l’interface React, les modules métier et leur historique de migrations. Les étapes de déploiement de démonstration sont décrites dans [le guide Railway Free](docs/deployment/RAILWAY_FREE_DEMO.md).
 
 ## Prérequis
 
-- Node.js **22.x** (`>=22 <23`, version indiquée dans `.nvmrc`) ;
+- Node.js **22.24.0 (ou au minimum 22.22.2) dans la ligne 22** (`>=22.22.2 <23`, version indiquée dans `.nvmrc` et `.node-version`) ;
 - npm compatible avec le projet ;
 - Git ;
 - Docker avec Compose pour la base PostgreSQL locale.
@@ -138,7 +138,8 @@ Les scripts applicatifs délèguent leur exécution au workspace `@eventpulse/ap
 
 | Commande                 | Rôle                                                            |
 | ------------------------ | --------------------------------------------------------------- |
-| `npm run start`          | Démarre la version compilée avec `node apps/api/dist/server.js` |
+| `npm run start`          | Démarre l’API en mode autonome avec `node apps/api/dist/server.js` |
+| `npm run start:combined --workspace @eventpulse/api` | Démarre l’API, le frontend compilé et les workers BullMQ dans un seul processus |
 | `npm run build`          | Génère le Prisma Client puis compile dans `apps/api/dist/`      |
 | `npm run test`           | Exécute la suite Vitest une fois                                |
 | `npm run test:watch`     | Exécute Vitest en mode watch                                    |

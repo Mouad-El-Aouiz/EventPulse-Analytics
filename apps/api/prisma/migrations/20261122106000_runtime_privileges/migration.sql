@@ -1,13 +1,16 @@
+
 -- Separation proprietaire de migration / role applicatif.
 --
 -- Le role eventpulse_app est un groupe NOLOGIN. Le login runtime est cree
 -- hors migration par l'exploitation et herite de ce groupe. Aucun mot de passe
 -- ni secret n'est stocke ici.
 --
+-- Les attributs de securite restrictifs sont les valeurs par defaut
+-- de PostgreSQL lors de la creation d'un role.
+--
 -- Toute future table metier devra etre ajoutee explicitement aux grants
 -- ci-dessous et au manifeste d'integrite. Aucun ALTER DEFAULT PRIVILEGES
--- n'est utilise : il accorderait aussi des droits sur de futures tables
--- immuables.
+-- n'est utilise : il accorderait aussi des droits sur de futures tables.
 
 DO $$
 BEGIN
@@ -16,14 +19,6 @@ BEGIN
   END IF;
 END;
 $$;
-
-ALTER ROLE "eventpulse_app"
-  NOLOGIN
-  NOSUPERUSER
-  NOCREATEDB
-  NOCREATEROLE
-  NOREPLICATION
-  NOBYPASSRLS;
 
 REVOKE ALL ON SCHEMA "public" FROM "eventpulse_app";
 GRANT USAGE ON SCHEMA "public" TO "eventpulse_app";
@@ -51,8 +46,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "exports"
 TO "eventpulse_app";
 
--- Tables immuables : lecture et ajout uniquement. Aucun UPDATE, DELETE,
--- TRUNCATE, REFERENCES ou TRIGGER n'est accorde.
+-- Tables immuables : lecture et ajout uniquement.
 GRANT SELECT, INSERT ON TABLE
   "check_ins",
   "refunds",

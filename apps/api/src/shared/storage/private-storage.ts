@@ -106,8 +106,12 @@ export class LocalPrivateStorage implements PrivateStorage {
     try {
       await stat(this.resolvePath(key));
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return false;
+      }
+
+      throw error;
     }
   }
 

@@ -129,12 +129,39 @@ export async function createWorkerRuntime(
         redisClient?.on(event, (...args: unknown[]) => {
           const error = args[0];
 
+          const stream = (
+            redisClient as unknown as {
+              stream?: {
+                destroyed?: boolean;
+                authorized?: boolean;
+                authorizationError?: Error | string | null;
+                remoteAddress?: string;
+                remotePort?: number;
+                encrypted?: boolean;
+              };
+            }
+          ).stream;
+
           console.error(`[REDIS DIAG] ${queueName} ${event}:`, {
             status: redisClient.status,
             error:
               error instanceof Error
-                ? error.message
-                : undefined,
+                ? {
+                  name: error.name,
+                  message: error.message,
+                  code: (error as NodeJS.ErrnoException).code,
+                }
+                : error === undefined
+                  ? undefined
+                  : String(error),
+            socket: {
+              destroyed: stream?.destroyed,
+              authorized: stream?.authorized,
+              authorizationError: stream?.authorizationError,
+              remoteAddress: stream?.remoteAddress,
+              remotePort: stream?.remotePort,
+              encrypted: stream?.encrypted,
+            },
           });
         });
       }

@@ -118,20 +118,29 @@ export async function startCombinedService(
   };
 
   try {
+    console.error('[BOOT] Connecting to database...');
     await database.connect();
     databaseConnected = true;
+    console.error('[BOOT] Database connected.');
 
-    // The combined process is the sole owner of shared resources. Component
-    // handles stop their own HTTP server / workers without disconnecting them.
+    console.error('[BOOT] Starting BullMQ workers...');
     const startedWorker = await startWorkerProcess({
       logger,
       connectDatabase: false,
       ownsSharedResources: false,
     });
     workerHandle = startedWorker;
+    console.error(
+      '[BOOT] BullMQ workers ready:',
+      startedWorker.runtime.workers.map((worker) => worker.name),
+    );
+
+    console.error('[BOOT] Starting HTTP server...');
     const startedServer = await startHttp({ logger, ownsSharedResources: false });
     serverHandle = startedServer;
+    console.error('[BOOT] HTTP server started on port:', startedServer.port);
   } catch (error) {
+    console.error('[BOOT] Combined startup failed:', error);
     await shutdown('startup-failed');
     logger.fatal(errorLogFields(error), SERVICE_START_FAILED_MESSAGE);
     throw error;
@@ -208,7 +217,8 @@ export async function main(): Promise<void> {
 
   try {
     handle = await startCombinedService();
-  } catch {
+  } catch (error) {
+    console.error('[BOOT] Fatal startup error:', error);
     process.exitCode = 1;
     return;
   }

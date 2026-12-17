@@ -88,85 +88,6 @@ export async function createWorkerRuntime(
 
       workers.push(worker);
 
-      // Temporary Redis connection diagnostics.
-      const backend = worker.getBackend();
-      const redisConnection = backend.connection;
-
-      const redisClient = (
-        redisConnection as unknown as {
-          _client?: {
-            status?: string;
-            options?: {
-              host?: string;
-              port?: number;
-              tls?: unknown;
-            };
-            on: (
-              event: string,
-              listener: (...args: unknown[]) => void,
-            ) => void;
-          };
-        }
-      )._client;
-
-      console.error('[REDIS DIAG] Worker connection created:', {
-        queue: queueName,
-        bullmqStatus: redisConnection.status,
-        redisStatus: redisClient?.status,
-        host: redisClient?.options?.host,
-        port: redisClient?.options?.port,
-        tls: redisClient?.options?.tls !== undefined,
-      });
-
-      for (const event of [
-        'connect',
-        'ready',
-        'close',
-        'reconnecting',
-        'end',
-        'error',
-      ]) {
-        redisClient?.on(event, (...args: unknown[]) => {
-          const error = args[0];
-
-          const stream = (
-            redisClient as unknown as {
-              stream?: {
-                destroyed?: boolean;
-                authorized?: boolean;
-                authorizationError?: Error | string | null;
-                remoteAddress?: string;
-                remotePort?: number;
-                encrypted?: boolean;
-              };
-            }
-          ).stream;
-
-          console.error(`[REDIS DIAG] ${queueName} ${event}:`, {
-            status: redisClient.status,
-            error:
-              error instanceof Error
-                ? {
-                  name: error.name,
-                  message: error.message,
-                  code: (error as NodeJS.ErrnoException).code,
-                }
-                : error === undefined
-                  ? undefined
-                  : String(error),
-            socket: {
-              destroyed: stream?.destroyed,
-              authorized: stream?.authorized,
-              authorizationError: stream?.authorizationError,
-              remoteAddress: stream?.remoteAddress,
-              remotePort: stream?.remotePort,
-              encrypted: stream?.encrypted,
-            },
-          });
-        });
-      }
-
-
       worker.on('completed', (job: Job, result: unknown) => {
         options.logger.info(
           {
@@ -195,8 +116,6 @@ export async function createWorkerRuntime(
       });
 
       worker.on('error', (error: Error) => {
-        console.error(`[REDIS] BullMQ worker error (${queueName}):`, error);
-
         options.logger.error(
           { ...errorLogFields(error), queue: queueName },
           'Worker connection error',
@@ -207,7 +126,6 @@ export async function createWorkerRuntime(
     let startupTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      console.error('[REDIS] Waiting for BullMQ workers readiness...');
       await Promise.race([
         Promise.all(workers.map((worker) => worker.waitUntilReady())),
         new Promise<never>((_, reject) => {
@@ -227,14 +145,10 @@ export async function createWorkerRuntime(
     }
 
   } catch (error) {
-    console.error('[REDIS] Worker runtime initialization failed:', error);
-
     await Promise.all(
       workers.map(async (worker) => {
         try {
-          console.error(`[REDIS] Closing worker: ${worker.name}`);
           await worker.close();
-          console.error(`[REDIS] Worker closed: ${worker.name}`);
         } catch (cleanupError) {
           options.logger.error(
             errorLogFields(cleanupError),

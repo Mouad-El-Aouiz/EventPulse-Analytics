@@ -118,29 +118,27 @@ export async function startCombinedService(
   };
 
   try {
-    console.error('[BOOT] Connecting to database...');
+    logger.info('Connecting to database');
     await database.connect();
     databaseConnected = true;
-    console.error('[BOOT] Database connected.');
+    logger.info('Database connected');
 
-    console.error('[BOOT] Starting BullMQ workers...');
+    logger.info('Starting BullMQ workers');
     const startedWorker = await startWorkerProcess({
       logger,
       connectDatabase: false,
       ownsSharedResources: false,
     });
     workerHandle = startedWorker;
-    console.error(
-      '[BOOT] BullMQ workers ready:',
-      startedWorker.runtime.workers.map((worker) => worker.name),
+    logger.info(
+      { queues: startedWorker.runtime.workers.map((worker) => worker.name) },
+      'BullMQ workers ready',
     );
-
-    console.error('[BOOT] Starting HTTP server...');
+    logger.info('Starting HTTP server');
     const startedServer = await startHttp({ logger, ownsSharedResources: false });
     serverHandle = startedServer;
-    console.error('[BOOT] HTTP server started on port:', startedServer.port);
+    logger.info({ port: startedServer.port }, 'HTTP server started');
   } catch (error) {
-    console.error('[BOOT] Combined startup failed:', error);
     await shutdown('startup-failed');
     logger.fatal(errorLogFields(error), SERVICE_START_FAILED_MESSAGE);
     throw error;
@@ -218,7 +216,7 @@ export async function main(): Promise<void> {
   try {
     handle = await startCombinedService();
   } catch (error) {
-    console.error('[BOOT] Fatal startup error:', error);
+    defaultLogger.fatal(errorLogFields(error), SERVICE_START_FAILED_MESSAGE);
     process.exitCode = 1;
     return;
   }

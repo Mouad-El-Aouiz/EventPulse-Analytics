@@ -24,7 +24,7 @@
     "db:check": "npm run build && node dist/database/check-connection.js",
     "db:verify:integrity": "npm run build && node dist/database/verify-integrity.js",
     "db:check:migrations": "npm run build && node dist/database/check-migrations.js",
-    "start:render": "node dist/combined.js"
+    "start:combined": "node dist/combined.js"
   },
   "devDependencies": {
     "@types/busboy": "^1.5.5",

@@ -29,7 +29,7 @@ Les versions exactes des dépendances sont définies dans `package.json` et `pac
 | Prisma 5.x     | Intégré      | Client PostgreSQL, génération et connexion                |
 | Docker Compose | Intégré      | Service PostgreSQL de développement                       |
 
-Le dépôt contient l’API Express, l’interface React, les modules métier et leur historique de migrations. Les étapes de déploiement de démonstration sont décrites dans [le guide Render Free](docs/deployment/RENDER_FREE_DEMO.md).
+Le dépôt contient l’API Express, l’interface React, les modules métier et leur historique de migrations. Les étapes de déploiement de démonstration sont décrites dans [le guide Railway Free](docs/deployment/RAILWAY_FREE_DEMO.md).
 
 ## Prérequis
 
@@ -139,7 +139,7 @@ Les scripts applicatifs délèguent leur exécution au workspace `@eventpulse/ap
 | Commande                 | Rôle                                                            |
 | ------------------------ | --------------------------------------------------------------- |
 | `npm run start`          | Démarre l’API en mode autonome avec `node apps/api/dist/server.js` |
-| `npm run start:render --workspace @eventpulse/api` | Démarre l’API, le frontend compilé et les workers BullMQ dans un seul processus |
+| `npm run start:combined --workspace @eventpulse/api` | Démarre l’API, le frontend compilé et les workers BullMQ dans un seul processus |
 | `npm run build`          | Génère le Prisma Client puis compile dans `apps/api/dist/`      |
 | `npm run test`           | Exécute la suite Vitest une fois                                |
 | `npm run test:watch`     | Exécute Vitest en mode watch                                    |

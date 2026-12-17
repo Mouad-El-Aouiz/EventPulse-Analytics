@@ -93,7 +93,7 @@ function listen(server: Server, port: number): Promise<void> {
     server.once('listening', onListening);
 
     try {
-      // Render and other reverse-proxy platforms require binding to all interfaces.
+      // Railway and other reverse-proxy platforms require binding to all interfaces.
       server.listen(port, '0.0.0.0');
     } catch (error) {
       server.off('error', onError);

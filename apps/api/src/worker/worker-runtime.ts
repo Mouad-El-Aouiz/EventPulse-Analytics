@@ -20,6 +20,8 @@ const ROLE_QUEUES: Record<WorkerRole, readonly QueueName[]> = {
   all: [QUEUE_NAMES.imports, QUEUE_NAMES.exports, QUEUE_NAMES.maintenance],
 };
 
+const WORKER_STARTUP_TIMEOUT_MS = 15_000;
+
 export function queuesForRole(role: WorkerRole): readonly QueueName[] {
   return ROLE_QUEUES[role] ?? [];
 }
@@ -48,7 +50,9 @@ export interface WorkerRuntime {
   close(): Promise<void>;
 }
 
-export function createWorkerRuntime(options: WorkerRuntimeOptions): WorkerRuntime {
+export async function createWorkerRuntime(
+  options: WorkerRuntimeOptions,
+): Promise<WorkerRuntime> {
   const connection = options.connection ?? queueConnectionOptions();
   const queueNames = ROLE_QUEUES[options.role] ?? [];
 
@@ -118,10 +122,31 @@ export function createWorkerRuntime(options: WorkerRuntimeOptions): WorkerRuntim
         );
       });
     }
+
+    let startupTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      await Promise.race([
+        Promise.all(workers.map((worker) => worker.waitUntilReady())),
+        new Promise<never>((_, reject) => {
+          startupTimeout = setTimeout(() => {
+            reject(
+              new Error(
+                `Workers did not become ready within ${WORKER_STARTUP_TIMEOUT_MS}ms`,
+              ),
+            );
+          }, WORKER_STARTUP_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (startupTimeout !== undefined) {
+        clearTimeout(startupTimeout);
+      }
+    }
+
   } catch (error) {
-    // Worker construction is synchronous. If a later queue fails to initialize,
-    // close the workers already created so they do not keep the process alive.
-    void Promise.all(
+    // Close workers already created if initialization or readiness fails.
+    await Promise.all(
       workers.map(async (worker) => {
         try {
           await worker.close();

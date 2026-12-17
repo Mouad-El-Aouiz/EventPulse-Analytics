@@ -16,12 +16,16 @@ interface MockWorker {
   listeners: Map<string, (job: Job | undefined, error?: Error) => void>;
   closed: boolean;
   on(event: string, listener: (job: Job | undefined, error?: Error) => void): void;
+  waitUntilReady(): Promise<void>;
   close(): Promise<void>;
 }
 
 const { workers, failure } = vi.hoisted(() => ({
   workers: [] as MockWorker[],
-  failure: { throwOnWorkerName: undefined as string | undefined },
+  failure: {
+    throwOnWorkerName: undefined as string | undefined,
+    rejectReadyOnWorkerName: undefined as string | undefined,
+  },
 }));
 
 vi.mock('bullmq', () => {
@@ -51,6 +55,12 @@ vi.mock('bullmq', () => {
       this.listeners.set(event, listener);
     }
 
+    async waitUntilReady(): Promise<void> {
+      if (failure.rejectReadyOnWorkerName === this.name) {
+        throw new Error(`Worker ${this.name} failed to become ready`);
+      }
+    }
+
     async close(): Promise<void> {
       this.closed = true;
     }
@@ -72,13 +82,16 @@ function fakeJob(overrides: Partial<Job> = {}): Job {
 
 const CONNECTION = { host: '127.0.0.1', port: 6379 } as const;
 
-function startRuntime(options: Omit<Parameters<typeof createWorkerRuntime>[0], 'connection'>) {
+async function startRuntime(
+  options: Omit<Parameters<typeof createWorkerRuntime>[0], 'connection'>,
+) {
   return createWorkerRuntime({ ...options, connection: CONNECTION });
 }
 
 beforeEach(() => {
   workers.length = 0;
   failure.throwOnWorkerName = undefined;
+  failure.rejectReadyOnWorkerName = undefined;
 });
 
 describe('queuesForRole', () => {
@@ -95,8 +108,8 @@ describe('queuesForRole', () => {
 });
 
 describe('createWorkerRuntime', () => {
-  it('creates one worker per queue with the configured concurrency and prefix', () => {
-    const runtime = startRuntime({
+  it('creates one worker per queue with the configured concurrency and prefix', async () => {
+    const runtime = await startRuntime({
       role: 'all',
       resolveProcessor: () => undefined,
       logger: fakeLogger(),
@@ -115,8 +128,8 @@ describe('createWorkerRuntime', () => {
     expect(workers[0]?.options.prefix).toBe(env.QUEUE_PREFIX);
   });
 
-  it('passes a custom backoff strategy that only handles the EventPulse type', () => {
-    startRuntime({
+  it('passes a custom backoff strategy that only handles the EventPulse type', async () => {
+    await startRuntime({
       role: 'imports',
       resolveProcessor: () => undefined,
       logger: fakeLogger(),
@@ -133,7 +146,7 @@ describe('createWorkerRuntime', () => {
 
   it('runs the processor resolved for the job name', async () => {
     const processor = vi.fn(async () => undefined);
-    startRuntime({
+    await startRuntime({
       role: 'imports',
       resolveProcessor: () => processor,
       logger: fakeLogger(),
@@ -146,7 +159,7 @@ describe('createWorkerRuntime', () => {
   });
 
   it('fails a job when no processor is registered', async () => {
-    startRuntime({
+    await startRuntime({
       role: 'imports',
       resolveProcessor: () => undefined,
       logger: fakeLogger(),
@@ -157,9 +170,9 @@ describe('createWorkerRuntime', () => {
     );
   });
 
-  it('logs completed, failed and connection events without throwing', () => {
+  it('logs completed, failed and connection events without throwing', async () => {
     const logger = fakeLogger();
-    startRuntime({ role: 'imports', resolveProcessor: () => undefined, logger });
+    await startRuntime({ role: 'imports', resolveProcessor: () => undefined, logger });
 
     const worker = workers[0];
     worker?.listeners.get('completed')?.(fakeJob());
@@ -179,7 +192,7 @@ describe('createWorkerRuntime', () => {
   });
 
   it('closes every worker', async () => {
-    const runtime = startRuntime({
+    const runtime = await startRuntime({
       role: 'all',
       resolveProcessor: () => undefined,
       logger: fakeLogger(),
@@ -190,29 +203,47 @@ describe('createWorkerRuntime', () => {
     expect(workers.every((worker) => worker.closed)).toBe(true);
   });
 
-  it('closes workers already created when a later worker fails to initialize', async () => {
-    failure.throwOnWorkerName = QUEUE_NAMES.maintenance;
+  it('closes all workers when one worker fails to become ready', async () => {
+    failure.rejectReadyOnWorkerName = QUEUE_NAMES.exports;
 
-    expect(() =>
+    await expect(
       startRuntime({
         role: 'all',
         resolveProcessor: () => undefined,
         logger: fakeLogger(),
       }),
-    ).toThrow(`Failed to initialize worker ${QUEUE_NAMES.maintenance}`);
+    ).rejects.toThrow(
+      `Worker ${QUEUE_NAMES.exports} failed to become ready`,
+    );
 
-    await Promise.resolve();
+    expect(workers).toHaveLength(3);
+    expect(workers.every((worker) => worker.closed)).toBe(true);
+  });
+
+  it('closes workers already created when a later worker fails to initialize', async () => {
+    failure.throwOnWorkerName = QUEUE_NAMES.maintenance;
+
+    await expect(
+      startRuntime({
+        role: 'all',
+        resolveProcessor: () => undefined,
+        logger: fakeLogger(),
+      }),
+    ).rejects.toThrow(
+      `Failed to initialize worker ${QUEUE_NAMES.maintenance}`,
+    );
+
     expect(workers).toHaveLength(2);
     expect(workers.every((worker) => worker.closed)).toBe(true);
   });
 
-  it('refuses a role without queues', () => {
-    expect(() =>
+  it('refuses a role without queues', async () => {
+    await expect(
       startRuntime({
         role: 'unknown' as never,
         resolveProcessor: () => undefined,
         logger: fakeLogger(),
       }),
-    ).toThrow('Worker role "unknown" does not declare any queue');
+    ).rejects.toThrow('Worker role "unknown" does not declare any queue');
   });
 });

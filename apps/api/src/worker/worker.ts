@@ -47,7 +47,7 @@ export async function startWorker(options: StartWorkerOptions = {}): Promise<Wor
   try {
     registerDefaultProcessors(client);
 
-    runtime = createWorkerRuntime({
+    runtime = await createWorkerRuntime({
       role,
       logger,
       resolveProcessor: (job) =>

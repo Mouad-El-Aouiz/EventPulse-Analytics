@@ -22,7 +22,7 @@ const state = vi.hoisted(() => {
     logger,
     client,
     runtime,
-    createRuntime: vi.fn(() => runtime),
+    createRuntime: vi.fn(async () => runtime),
     registerProcessors: vi.fn(),
     closeQueues: vi.fn(async () => undefined),
     closeRedis: vi.fn(async () => undefined),
@@ -62,8 +62,7 @@ function customLogger(): Logger {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.createRuntime.mockImplementation(() => state.runtime);
-  state.client.$connect.mockResolvedValue(undefined);
+  state.createRuntime.mockImplementation(async () => state.runtime); state.client.$connect.mockResolvedValue(undefined);
   state.client.$disconnect.mockResolvedValue(undefined);
   state.runtime.close.mockResolvedValue(undefined);
   state.closeQueues.mockResolvedValue(undefined);

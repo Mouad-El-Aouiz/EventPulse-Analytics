@@ -19,7 +19,10 @@ interface MockWorker {
   close(): Promise<void>;
 }
 
-const { workers } = vi.hoisted(() => ({ workers: [] as MockWorker[] }));
+const { workers, failure } = vi.hoisted(() => ({
+  workers: [] as MockWorker[],
+  failure: { throwOnWorkerName: undefined as string | undefined },
+}));
 
 vi.mock('bullmq', () => {
   class Worker implements MockWorker {
@@ -34,6 +37,10 @@ vi.mock('bullmq', () => {
       handler: (job: Job) => Promise<void>,
       options: MockWorker['options'],
     ) {
+      if (failure.throwOnWorkerName === name) {
+        throw new Error(`Failed to initialize worker ${name}`);
+      }
+
       this.name = name;
       this.handler = handler;
       this.options = options;
@@ -71,6 +78,7 @@ function startRuntime(options: Omit<Parameters<typeof createWorkerRuntime>[0], '
 
 beforeEach(() => {
   workers.length = 0;
+  failure.throwOnWorkerName = undefined;
 });
 
 describe('queuesForRole', () => {
@@ -179,6 +187,22 @@ describe('createWorkerRuntime', () => {
 
     await runtime.close();
 
+    expect(workers.every((worker) => worker.closed)).toBe(true);
+  });
+
+  it('closes workers already created when a later worker fails to initialize', async () => {
+    failure.throwOnWorkerName = QUEUE_NAMES.maintenance;
+
+    expect(() =>
+      startRuntime({
+        role: 'all',
+        resolveProcessor: () => undefined,
+        logger: fakeLogger(),
+      }),
+    ).toThrow(`Failed to initialize worker ${QUEUE_NAMES.maintenance}`);
+
+    await Promise.resolve();
+    expect(workers).toHaveLength(2);
     expect(workers.every((worker) => worker.closed)).toBe(true);
   });
 

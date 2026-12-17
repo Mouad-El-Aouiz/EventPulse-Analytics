@@ -52,6 +52,8 @@ export interface StartServerOptions {
   database?: DatabaseLifecycle;
   flushAudits?: (timeoutMs: number) => Promise<AuditFlushResult>;
   auditFlushTimeoutMs?: number;
+  /** When false, the caller owns the shared database, queue and Redis lifecycle. */
+  ownsSharedResources?: boolean;
 }
 
 export interface SignalTarget {
@@ -72,6 +74,7 @@ interface ServerLifecycleOptions {
   database?: DatabaseLifecycle;
   flushAudits?: (timeoutMs: number) => Promise<AuditFlushResult>;
   auditFlushTimeoutMs: number;
+  ownsSharedResources: boolean;
 }
 
 function listen(server: Server, port: number): Promise<void> {
@@ -90,7 +93,8 @@ function listen(server: Server, port: number): Promise<void> {
     server.once('listening', onListening);
 
     try {
-      server.listen(port);
+      // Render and other reverse-proxy platforms require binding to all interfaces.
+      server.listen(port, '0.0.0.0');
     } catch (error) {
       server.off('error', onError);
       server.off('listening', onListening);
@@ -223,9 +227,11 @@ function createServerHandle(server: Server, options: ServerLifecycleOptions): Se
               options.port,
               options.auditFlushTimeoutMs,
             );
-            await disconnectDatabase(options.database, options.logger, options.port);
-            await closeProducerQueues(options.logger, options.port);
-            await disconnectRedis(options.logger, options.port);
+            if (options.ownsSharedResources) {
+              await disconnectDatabase(options.database, options.logger, options.port);
+              await closeProducerQueues(options.logger, options.port);
+              await disconnectRedis(options.logger, options.port);
+            }
             resolve();
           })();
         });
@@ -267,7 +273,9 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
     await listen(server, requestedPort);
   } catch (error) {
     logger.fatal({ ...errorLogFields(error), port: requestedPort }, SERVER_START_FAILED_MESSAGE);
-    await disconnectDatabase(database, logger, requestedPort);
+    if (options.ownsSharedResources !== false) {
+      await disconnectDatabase(database, logger, requestedPort);
+    }
     throw error;
   }
 
@@ -278,6 +286,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
     database,
     flushAudits: options.flushAudits ?? flushAuthAudits,
     auditFlushTimeoutMs: options.auditFlushTimeoutMs ?? DEFAULT_AUDIT_FLUSH_TIMEOUT_MS,
+    ownsSharedResources: options.ownsSharedResources !== false,
   });
 
   logger.info({ port: handle.port }, SERVER_STARTED_MESSAGE);

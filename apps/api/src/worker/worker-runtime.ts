@@ -56,65 +56,85 @@ export function createWorkerRuntime(options: WorkerRuntimeOptions): WorkerRuntim
     throw new Error(`Worker role "${options.role}" does not declare any queue`);
   }
 
-  const workers = queueNames.map((queueName) => {
-    const worker = new Worker(
-      queueName,
-      async (job: Job): Promise<void> => {
-        const processor = options.resolveProcessor(job);
+  const workers: Worker[] = [];
 
-        if (processor === undefined) {
-          throw new Error(`No processor registered for job "${job.name}"`);
+  try {
+    for (const queueName of queueNames) {
+      const worker = new Worker(
+        queueName,
+        async (job: Job): Promise<void> => {
+          const processor = options.resolveProcessor(job);
+
+          if (processor === undefined) {
+            throw new Error(`No processor registered for job "${job.name}"`);
+          }
+
+          await processor(job);
+        },
+        {
+          connection,
+          prefix: env.QUEUE_PREFIX,
+          concurrency: concurrencyFor(queueName),
+          settings: {
+            backoffStrategy: (attemptsMade: number, type?: string): number =>
+              type === CUSTOM_BACKOFF_TYPE ? backoffDelayForAttempt(attemptsMade) : -1,
+          },
+        },
+      );
+
+      workers.push(worker);
+
+      worker.on('completed', (job: Job, result: unknown) => {
+        options.logger.info(
+          {
+            queue: queueName,
+            jobId: job.id,
+            jobName: job.name,
+            durationMs: durationOf(job),
+            result,
+          },
+          'Worker job completed',
+        );
+      });
+
+      worker.on('failed', (job: Job | undefined, error: Error) => {
+        options.logger.error(
+          {
+            ...errorLogFields(error),
+            queue: queueName,
+            jobId: job?.id,
+            jobName: job?.name,
+            attemptsMade: job?.attemptsMade,
+            durationMs: job === undefined ? undefined : durationOf(job),
+          },
+          'Worker job failed',
+        );
+      });
+
+      worker.on('error', (error: Error) => {
+        options.logger.error(
+          { ...errorLogFields(error), queue: queueName },
+          'Worker connection error',
+        );
+      });
+    }
+  } catch (error) {
+    // Worker construction is synchronous. If a later queue fails to initialize,
+    // close the workers already created so they do not keep the process alive.
+    void Promise.all(
+      workers.map(async (worker) => {
+        try {
+          await worker.close();
+        } catch (cleanupError) {
+          options.logger.error(
+            errorLogFields(cleanupError),
+            'Partial worker runtime cleanup failed',
+          );
         }
-
-        await processor(job);
-      },
-      {
-        connection,
-        prefix: env.QUEUE_PREFIX,
-        concurrency: concurrencyFor(queueName),
-        settings: {
-          backoffStrategy: (attemptsMade: number, type?: string): number =>
-            type === CUSTOM_BACKOFF_TYPE ? backoffDelayForAttempt(attemptsMade) : -1,
-        },
-      },
+      }),
     );
-
-    worker.on('completed', (job: Job, result: unknown) => {
-      options.logger.info(
-        {
-          queue: queueName,
-          jobId: job.id,
-          jobName: job.name,
-          durationMs: durationOf(job),
-          result,
-        },
-        'Worker job completed',
-      );
-    });
-
-    worker.on('failed', (job: Job | undefined, error: Error) => {
-      options.logger.error(
-        {
-          ...errorLogFields(error),
-          queue: queueName,
-          jobId: job?.id,
-          jobName: job?.name,
-          attemptsMade: job?.attemptsMade,
-          durationMs: job === undefined ? undefined : durationOf(job),
-        },
-        'Worker job failed',
-      );
-    });
-
-    worker.on('error', (error: Error) => {
-      options.logger.error(
-        { ...errorLogFields(error), queue: queueName },
-        'Worker connection error',
-      );
-    });
-
-    return worker;
-  });
+    throw error;
+  }
 
   return {
     role: options.role,

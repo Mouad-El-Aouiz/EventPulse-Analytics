@@ -27,41 +27,124 @@ export interface StartWorkerOptions {
   role?: WorkerRole;
   logger?: Logger;
   connectDatabase?: boolean;
+  /** When false, the caller owns the shared database, queue and Redis lifecycle. */
+  ownsSharedResources?: boolean;
 }
 
 export async function startWorker(options: StartWorkerOptions = {}): Promise<WorkerHandle> {
   const logger = options.logger ?? defaultLogger;
   const role = options.role ?? env.WORKER_ROLE;
   const client = getPrismaClient();
+  const connectDatabase = options.connectDatabase !== false;
+  const ownsSharedResources = options.ownsSharedResources !== false;
 
-  if (options.connectDatabase !== false) {
+  if (connectDatabase) {
     await client.$connect();
   }
 
-  registerDefaultProcessors(client);
+  let runtime: WorkerRuntime | undefined;
 
-  const runtime = createWorkerRuntime({
-    role,
-    logger,
-    resolveProcessor: (job) => (hasJobProcessor(job.name) ? getJobProcessor(job.name) : undefined),
-  });
+  try {
+    registerDefaultProcessors(client);
+
+    runtime = createWorkerRuntime({
+      role,
+      logger,
+      resolveProcessor: (job) =>
+        hasJobProcessor(job.name) ? getJobProcessor(job.name) : undefined,
+    });
+
+    if (role === 'maintenance' || role === 'all') {
+      await ensureMaintenanceSchedules(getMaintenanceQueue(), logger, {
+        importFileRetentionEnabled: env.IMPORT_FILE_RETENTION_DAYS !== undefined,
+      });
+    }
+  } catch (error) {
+    if (runtime !== undefined) {
+      try {
+        await runtime.close();
+      } catch (cleanupError) {
+        logger.error({ ...errorLogFields(cleanupError), role }, 'Worker startup cleanup failed');
+      }
+    }
+
+    if (ownsSharedResources) {
+      try {
+        await closeQueues();
+      } catch (cleanupError) {
+        logger.error({ ...errorLogFields(cleanupError), role }, 'Queue startup cleanup failed');
+      }
+
+      try {
+        await closeSharedRedis();
+      } catch (cleanupError) {
+        logger.error({ ...errorLogFields(cleanupError), role }, 'Redis startup cleanup failed');
+      }
+
+      if (connectDatabase) {
+        try {
+          await client.$disconnect();
+        } catch (cleanupError) {
+          logger.error(
+            { ...errorLogFields(cleanupError), role },
+            'Database startup cleanup failed',
+          );
+        }
+      }
+    }
+
+    throw error;
+  }
+
+  const activeRuntime = runtime;
+
+  if (activeRuntime === undefined) {
+    throw new Error('Worker runtime was not initialized');
+  }
 
   let shutdownPromise: Promise<void> | undefined;
 
   const handle: WorkerHandle = {
-    runtime,
+    runtime: activeRuntime,
     shutdown(reason = 'manual'): Promise<void> {
       shutdownPromise ??= (async () => {
         logger.info({ reason, role }, WORKER_SHUTDOWN_STARTED_MESSAGE);
+        let failed = false;
 
         try {
-          await runtime.close();
-          await closeQueues();
-          await closeSharedRedis();
-          await client.$disconnect();
-          logger.info({ reason, role }, WORKER_SHUTDOWN_COMPLETED_MESSAGE);
+          await activeRuntime.close();
         } catch (error) {
+          failed = true;
           logger.error({ ...errorLogFields(error), role }, WORKER_SHUTDOWN_FAILED_MESSAGE);
+        }
+
+        if (ownsSharedResources) {
+          try {
+            await closeQueues();
+          } catch (error) {
+            failed = true;
+            logger.error({ ...errorLogFields(error), role }, WORKER_SHUTDOWN_FAILED_MESSAGE);
+          }
+
+          try {
+            await closeSharedRedis();
+          } catch (error) {
+            failed = true;
+            logger.error({ ...errorLogFields(error), role }, WORKER_SHUTDOWN_FAILED_MESSAGE);
+          }
+
+          if (connectDatabase) {
+            try {
+              await client.$disconnect();
+            } catch (error) {
+              failed = true;
+              logger.error({ ...errorLogFields(error), role }, WORKER_SHUTDOWN_FAILED_MESSAGE);
+            }
+          }
+        }
+
+        if (!failed) {
+          logger.info({ reason, role }, WORKER_SHUTDOWN_COMPLETED_MESSAGE);
         }
       })();
 
@@ -69,16 +152,10 @@ export async function startWorker(options: StartWorkerOptions = {}): Promise<Wor
     },
   };
 
-  if (role === 'maintenance' || role === 'all') {
-    await ensureMaintenanceSchedules(getMaintenanceQueue(), logger, {
-      importFileRetentionEnabled: env.IMPORT_FILE_RETENTION_DAYS !== undefined,
-    });
-  }
-
   logger.info(
     {
       role,
-      queues: runtime.workers.map((worker) => worker.name),
+      queues: activeRuntime.workers.map((worker) => worker.name),
       queuePrefix: env.QUEUE_PREFIX,
     },
     WORKER_STARTED_MESSAGE,

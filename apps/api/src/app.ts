@@ -1,6 +1,8 @@
 import cookieParser from 'cookie-parser';
 import cors, { type CorsOptions } from 'cors';
-import express, { type Express } from 'express';
+import express, { type Express, type Request, type Response, type NextFunction } from 'express';
+import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { env } from './config/env.js';
@@ -44,6 +46,8 @@ const CORS_OPTIONS: CorsOptions = {
 
 export interface CreateAppOptions {
   logger?: Logger;
+  /** Set to false to disable SPA hosting; defaults to the built web app in production. */
+  frontendAssetsPath?: string | false;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -57,6 +61,38 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   registerRoutes(app);
+
+  const frontendAssetsPath =
+    options.frontendAssetsPath === undefined
+      ? env.NODE_ENV === 'production'
+        ? fileURLToPath(new URL('../../web/dist', import.meta.url))
+        : false
+      : options.frontendAssetsPath;
+
+  if (frontendAssetsPath !== false) {
+    const indexPath = resolve(frontendAssetsPath, 'index.html');
+    app.use(express.static(frontendAssetsPath, { index: false }));
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      const isReadRequest = req.method === 'GET' || req.method === 'HEAD';
+      const isApiOrHealthPath =
+        req.path === '/api' ||
+        req.path.startsWith('/api/') ||
+        req.path === '/health' ||
+        req.path.startsWith('/health/');
+      const isClientRoute = extname(req.path).length === 0 && req.accepts('html') !== false;
+
+      if (!isReadRequest || isApiOrHealthPath || !isClientRoute) {
+        next();
+        return;
+      }
+
+      res.sendFile(indexPath, (error) => {
+        if (error) {
+          next(error);
+        }
+      });
+    });
+  }
 
   app.use((_req, _res, next) => {
     next(

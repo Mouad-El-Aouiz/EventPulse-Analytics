@@ -90,11 +90,34 @@ Le rôle de migration a besoin de `CREATEROLE` pour créer `eventpulse_app`. Si 
 
 Exemple de création du login runtime, exécuté par l'exploitation avec un secret fourni par le gestionnaire de secrets :
 
+
+### Création du login runtime sur Neon
+
+Sur Neon, ne pas créer le login runtime depuis l'interface Roles : cette méthode peut lui attribuer automatiquement le rôle `neon_superuser`.
+
+Créer le rôle depuis Neon SQL Editor, connecté avec `neondb_owner` :
+
 ```sql
-CREATE ROLE eventpulse_runtime LOGIN PASSWORD :'runtime_password' IN ROLE eventpulse_app;
+CREATE ROLE eventpulse_runtime NOLOGIN;
+GRANT eventpulse_app TO eventpulse_runtime;
+ALTER ROLE eventpulse_runtime LOGIN;
 ```
 
-Ne jamais écrire ce mot de passe dans une migration, un fichier versionné ou `.env.example`. Le login doit conserver `INHERIT` (défaut) pour bénéficier des privilèges du groupe.
+Le rôle doit conserver les attributs restrictifs par défaut :
+`NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`,
+`NOBYPASSRLS` et `INHERIT`.
+
+Pour initialiser son mot de passe, utiliser un mot de passe temporaire
+généré localement, puis effectuer un Reset password depuis Neon Console.
+Ne jamais utiliser le mot de passe temporaire comme secret de déploiement.
+
+Vérifier dans `pg_roles` que le login ne possède aucun privilège
+administrateur et dans `pg_auth_members` qu'il hérite uniquement
+de `eventpulse_app`.
+
+Ne jamais écrire un mot de passe dans une migration, un fichier versionné
+ou `.env.example`.
+
 
 ### 2.2 Privilèges effectifs
 

@@ -334,7 +334,7 @@ export class ImportsService {
       type: record.type,
     });
 
-    const query = buildSignedQuery(ERROR_REPORT_RESOURCE, record.id);
+    const query = buildSignedQuery(ERROR_REPORT_RESOURCE, record.id, this.options.clock.now());
     return `/api/v1/imports/${record.id}/errors/content?${query}`;
   }
 

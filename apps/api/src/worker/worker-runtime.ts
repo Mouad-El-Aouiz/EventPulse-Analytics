@@ -88,6 +88,58 @@ export async function createWorkerRuntime(
 
       workers.push(worker);
 
+      // Temporary Redis connection diagnostics.
+      const backend = worker.getBackend();
+      const redisConnection = backend.connection;
+
+      const redisClient = (
+        redisConnection as unknown as {
+          _client?: {
+            status?: string;
+            options?: {
+              host?: string;
+              port?: number;
+              tls?: unknown;
+            };
+            on: (
+              event: string,
+              listener: (...args: unknown[]) => void,
+            ) => void;
+          };
+        }
+      )._client;
+
+      console.error('[REDIS DIAG] Worker connection created:', {
+        queue: queueName,
+        bullmqStatus: redisConnection.status,
+        redisStatus: redisClient?.status,
+        host: redisClient?.options?.host,
+        port: redisClient?.options?.port,
+        tls: redisClient?.options?.tls !== undefined,
+      });
+
+      for (const event of [
+        'connect',
+        'ready',
+        'close',
+        'reconnecting',
+        'end',
+        'error',
+      ]) {
+        redisClient?.on(event, (...args: unknown[]) => {
+          const error = args[0];
+
+          console.error(`[REDIS DIAG] ${queueName} ${event}:`, {
+            status: redisClient.status,
+            error:
+              error instanceof Error
+                ? error.message
+                : undefined,
+          });
+        });
+      }
+
+
       worker.on('completed', (job: Job, result: unknown) => {
         options.logger.info(
           {

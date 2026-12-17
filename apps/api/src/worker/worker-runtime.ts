@@ -116,6 +116,8 @@ export async function createWorkerRuntime(
       });
 
       worker.on('error', (error: Error) => {
+        console.error(`[REDIS] BullMQ worker error (${queueName}):`, error);
+
         options.logger.error(
           { ...errorLogFields(error), queue: queueName },
           'Worker connection error',
@@ -126,6 +128,7 @@ export async function createWorkerRuntime(
     let startupTimeout: ReturnType<typeof setTimeout> | undefined;
 
     try {
+      console.error('[REDIS] Waiting for BullMQ workers readiness...');
       await Promise.race([
         Promise.all(workers.map((worker) => worker.waitUntilReady())),
         new Promise<never>((_, reject) => {
@@ -145,11 +148,14 @@ export async function createWorkerRuntime(
     }
 
   } catch (error) {
-    // Close workers already created if initialization or readiness fails.
+    console.error('[REDIS] Worker runtime initialization failed:', error);
+
     await Promise.all(
       workers.map(async (worker) => {
         try {
+          console.error(`[REDIS] Closing worker: ${worker.name}`);
           await worker.close();
+          console.error(`[REDIS] Worker closed: ${worker.name}`);
         } catch (cleanupError) {
           options.logger.error(
             errorLogFields(cleanupError),

@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { getApiErrorMessage } from '@/lib/api/messages';
-import { useParticipantRegistrationCandidatesQuery } from '@/features/participants/hooks/use-participants';
+import {
+  useParticipantRegistrationCandidatesQuery,
+  useParticipantSearchQuery,
+} from '@/features/participants/hooks/use-participants';
 import type { ParticipantView } from '@/features/participants/participants.types';
 
 export interface ParticipantSelection {
@@ -23,6 +26,7 @@ export function ParticipantPicker({
   onChange,
   disabled = false,
   error,
+  searchMode = 'registration-candidates',
 }: {
   organizationId: string;
   eventId: string;
@@ -30,17 +34,27 @@ export function ParticipantPicker({
   onChange: (value: ParticipantSelection | null) => void;
   disabled?: boolean;
   error?: string;
+  searchMode?: 'registration-candidates' | 'event-participants';
 }) {
   const [term, setTerm] = useState('');
   const debouncedTerm = useDebouncedValue(term.trim(), 300);
   const searchEnabled =
     eventId.length > 0 && debouncedTerm.length >= 2 && value === null && !disabled;
 
-  const searchQuery = useParticipantRegistrationCandidatesQuery(
+  const candidateSearchQuery = useParticipantRegistrationCandidatesQuery(
     organizationId,
     { eventId, q: debouncedTerm, limit: 8, sort: 'lastName' },
-    searchEnabled,
+    searchEnabled && searchMode === 'registration-candidates',
   );
+
+  const eventParticipantsSearchQuery = useParticipantSearchQuery(
+    organizationId,
+    { eventId, q: debouncedTerm, limit: 8, sort: 'lastName' },
+    searchEnabled && searchMode === 'event-participants',
+  );
+
+  const searchQuery =
+    searchMode === 'event-participants' ? eventParticipantsSearchQuery : candidateSearchQuery;
 
   const results = searchQuery.data ?? [];
 

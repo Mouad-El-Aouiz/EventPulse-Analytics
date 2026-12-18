@@ -272,6 +272,7 @@ function CheckInCreateForm({
             <ParticipantPicker
               organizationId={organizationId}
               eventId={eventId}
+              searchMode="event-participants"
               value={participant}
               error={errors.participantId}
               onChange={(selection) => {

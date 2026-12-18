@@ -245,6 +245,7 @@ function RegistrationCreateForm({
           <div className="px-5 py-5">
             <ParticipantPicker
               organizationId={organizationId}
+              eventId={eventId}
               value={participant}
               error={errors.participantId}
               onChange={(selection) => {

@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Search, UserRound } from 'lucide-react';
 import { FormField } from '@/components/forms/form-field';
@@ -18,12 +19,14 @@ export interface ParticipantSelection {
 
 export function ParticipantPicker({
   organizationId,
+  eventId,
   value,
   onChange,
   disabled = false,
   error,
 }: {
   organizationId: string;
+  eventId: string;
   value: ParticipantSelection | null;
   onChange: (value: ParticipantSelection | null) => void;
   disabled?: boolean;
@@ -31,12 +34,15 @@ export function ParticipantPicker({
 }) {
   const [term, setTerm] = useState('');
   const debouncedTerm = useDebouncedValue(term.trim(), 300);
-  const searchEnabled = debouncedTerm.length >= 2 && value === null && !disabled;
+  const searchEnabled =
+    eventId.length > 0 && debouncedTerm.length >= 2 && value === null && !disabled;
+
   const searchQuery = useParticipantSearchQuery(
     organizationId,
-    { q: debouncedTerm, limit: 8, sort: 'lastName' },
+    { eventId, q: debouncedTerm, limit: 8, sort: 'lastName' },
     searchEnabled,
   );
+
   const results = searchQuery.data ?? [];
 
   function select(participant: ParticipantView): void {
@@ -73,7 +79,7 @@ export function ParticipantPicker({
               type="search"
               placeholder="Nom, prénom ou e-mail"
               value={term}
-              disabled={disabled}
+              disabled={disabled || eventId.length === 0}
               className="pl-9"
               aria-invalid={error !== undefined}
               onChange={(event) => setTerm(event.target.value)}
@@ -84,6 +90,10 @@ export function ParticipantPicker({
               }}
             />
           </div>
+
+          {eventId.length === 0 ? (
+            <p className="text-xs text-warning">Sélectionnez d'abord un événement.</p>
+          ) : null}
 
           {debouncedTerm.length > 0 && debouncedTerm.length < 2 ? (
             <p className="text-xs text-warning">Saisissez au moins 2 caractères.</p>

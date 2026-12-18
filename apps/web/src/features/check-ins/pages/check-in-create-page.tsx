@@ -271,6 +271,7 @@ function CheckInCreateForm({
           <div className="space-y-4 px-5 py-5">
             <ParticipantPicker
               organizationId={organizationId}
+              eventId={eventId}
               value={participant}
               error={errors.participantId}
               onChange={(selection) => {

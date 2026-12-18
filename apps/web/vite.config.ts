@@ -18,4 +18,7 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    allowedHosts: ['eventpulseweb-production.up.railway.app'],
+  },
 });

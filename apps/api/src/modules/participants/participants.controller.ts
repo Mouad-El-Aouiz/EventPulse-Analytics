@@ -8,6 +8,7 @@ import type {
   ParticipantParams,
   ParticipantRegistrationsQuery,
   UpdateParticipantBody,
+  ParticipantRegistrationCandidatesQuery,
 } from './participants.schemas.js';
 import type { ParticipantsService } from './participants.service.js';
 
@@ -17,6 +18,15 @@ export class ParticipantsController {
   readonly listParticipants: RequestHandler = async (req, res) => {
     const query = req.query as unknown as ParticipantListQuery;
     const page = await this.service.list(requireActor(req), query);
+
+    res
+      .status(200)
+      .json(paginatedResponse(page.items, { limit: query.limit, nextCursor: page.nextCursor }));
+  };
+
+  readonly listRegistrationCandidates: RequestHandler = async (req, res) => {
+    const query = req.query as unknown as ParticipantRegistrationCandidatesQuery;
+    const page = await this.service.listRegistrationCandidates(requireActor(req), query);
 
     res
       .status(200)

@@ -5,6 +5,7 @@ import type {
   ParticipantRegistrationsQuery,
   ParticipantUpdatePayload,
   ParticipantWritePayload,
+  ParticipantRegistrationCandidatesQuery,
 } from '../participants.types';
 import { participantKeys } from '../participants.keys';
 
@@ -38,6 +39,20 @@ export function useParticipantSearchQuery(
   return useQuery({
     queryKey: participantKeys.list(organizationId, query),
     queryFn: ({ signal }) => api.list(query, signal),
+    enabled: organizationId.length > 0 && enabled,
+    select: (response) => response.data,
+  });
+}
+
+export function useParticipantRegistrationCandidatesQuery(
+  organizationId: string,
+  query: ParticipantRegistrationCandidatesQuery,
+  enabled: boolean,
+  api: ParticipantsApi = participantsApi,
+) {
+  return useQuery({
+    queryKey: participantKeys.registrationCandidates(organizationId, query),
+    queryFn: ({ signal }) => api.listRegistrationCandidates(query, signal),
     enabled: organizationId.length > 0 && enabled,
     select: (response) => response.data,
   });

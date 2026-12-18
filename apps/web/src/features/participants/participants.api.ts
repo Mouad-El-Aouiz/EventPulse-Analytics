@@ -8,6 +8,7 @@ import type {
   ParticipantUpdatePayload,
   ParticipantView,
   ParticipantWritePayload,
+  ParticipantRegistrationCandidatesQuery,
 } from './participants.types';
 
 interface ParticipantsApiClient {
@@ -17,6 +18,10 @@ interface ParticipantsApiClient {
 export interface ParticipantsApi {
   list: (
     query: ParticipantListQuery,
+    signal?: AbortSignal,
+  ) => Promise<ApiPaginatedResponse<ParticipantView>>;
+  listRegistrationCandidates: (
+    query: ParticipantRegistrationCandidatesQuery,
     signal?: AbortSignal,
   ) => Promise<ApiPaginatedResponse<ParticipantView>>;
   get: (participantId: string, signal?: AbortSignal) => Promise<ParticipantView>;
@@ -51,6 +56,21 @@ export function createParticipantsApi(client: ParticipantsApiClient = apiClient)
         },
         signal,
       });
+    },
+    async listRegistrationCandidates(query, signal) {
+      return client.request<ApiPaginatedResponse<ParticipantView>>(
+        '/participants/registration-candidates',
+        {
+          query: {
+            limit: query.limit,
+            cursor: query.cursor,
+            eventId: query.eventId,
+            q: query.q,
+            sort: query.sort,
+          },
+          signal,
+        },
+      );
     },
     async get(participantId, signal) {
       const response = await client.request<ApiResponse<ParticipantView>>(

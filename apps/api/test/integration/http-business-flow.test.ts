@@ -60,9 +60,10 @@ function authorization(account: Account) {
 async function login(email: string): Promise<string> {
   const response = await request(app)
     .post('/api/v1/auth/login')
+    .set('Origin', 'http://localhost:5173')
     .send({ email, password: PASSWORD });
 
-  expect(response.status).toBe(200);
+  expect(response.status, JSON.stringify(response.body)).toBe(200);
 
   return response.body.data.accessToken as string;
 }
@@ -640,6 +641,46 @@ describe('Access control and tenant isolation', () => {
     const auditDenied = await request(app).get('/api/v1/audit-logs').set(authorization(manager));
 
     expect(auditDenied.status).toBe(403);
+  });
+
+  it('returns only eligible registration candidates within the event scope', async () => {
+    const candidateId = await createParticipant(owner.token, 'Samira');
+    const registeredParticipantId = await createParticipant(owner.token, 'Samira');
+
+    await createConfirmedRegistration(registeredParticipantId, ticketId);
+
+    const ownerResponse = await request(app)
+      .get('/api/v1/participants/registration-candidates')
+      .query({ eventId, q: 'Samira', limit: 8, sort: 'lastName' })
+      .set(authorization(owner));
+
+    expect(ownerResponse.status).toBe(200);
+    expect(ownerResponse.body.data.map((item: { id: string }) => item.id)).toContain(candidateId);
+    expect(ownerResponse.body.data.map((item: { id: string }) => item.id)).not.toContain(
+      registeredParticipantId,
+    );
+
+    const managerResponse = await request(app)
+      .get('/api/v1/participants/registration-candidates')
+      .query({ eventId, q: 'Samira', limit: 8, sort: 'lastName' })
+      .set(authorization(manager));
+
+    expect(managerResponse.status).toBe(200);
+    expect(managerResponse.body.data.map((item: { id: string }) => item.id)).toContain(candidateId);
+
+    const unassignedResponse = await request(app)
+      .get('/api/v1/participants/registration-candidates')
+      .query({ eventId: draftEventId, q: 'Samira' })
+      .set(authorization(manager));
+
+    expect(unassignedResponse.status).toBe(403);
+
+    const foreignResponse = await request(app)
+      .get('/api/v1/participants/registration-candidates')
+      .query({ eventId, q: 'Samira' })
+      .set(authorization(foreignOwner));
+
+    expect(foreignResponse.status).toBe(404);
   });
 
   it('never exposes another tenant resources', async () => {

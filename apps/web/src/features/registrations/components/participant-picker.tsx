@@ -94,6 +94,10 @@ export function ParticipantPicker({
             <p className="text-xs text-warning">Sélectionnez d'abord un événement.</p>
           ) : null}
 
+          {eventId.length === 0 ? (
+            <p className="text-xs text-warning">Sélectionnez d'abord un événement.</p>
+          ) : null}
+
           {debouncedTerm.length > 0 && debouncedTerm.length < 2 ? (
             <p className="text-xs text-warning">Saisissez au moins 2 caractères.</p>
           ) : null}

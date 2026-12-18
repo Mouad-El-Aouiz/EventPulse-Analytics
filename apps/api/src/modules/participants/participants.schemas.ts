@@ -96,6 +96,18 @@ export const participantListQuerySchema = z
     }
   });
 
+export const participantRegistrationCandidatesQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(8),
+    cursor: z.string().min(1).max(512).optional(),
+    eventId: z.string().uuid(),
+    q: z.string().trim().min(2).max(100),
+    sort: z
+      .enum(['lastName', '-lastName', 'createdAt', '-createdAt', 'email', '-email'])
+      .default('lastName'),
+  })
+  .strict();
+
 export const participantRegistrationsQuerySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -110,3 +122,6 @@ export type MergeParticipantsBody = z.infer<typeof mergeParticipantsBodySchema>;
 export type ParticipantListQuery = z.infer<typeof participantListQuerySchema>;
 export type ParticipantRegistrationsQuery = z.infer<typeof participantRegistrationsQuerySchema>;
 export type ParticipantParams = z.infer<typeof participantParamsSchema>;
+export type ParticipantRegistrationCandidatesQuery = z.infer<
+  typeof participantRegistrationCandidatesQuerySchema
+>;

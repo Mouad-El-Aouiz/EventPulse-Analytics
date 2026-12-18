@@ -12,4 +12,8 @@ export const participantKeys = {
     [...participantKeys.detail(organizationId, participantId), 'registrations'] as const,
   registrations: (organizationId: string, participantId: string, query: object) =>
     [...participantKeys.registrationLists(organizationId, participantId), query] as const,
+  registrationCandidateLists: (organizationId: string) =>
+    [...participantKeys.root(organizationId), 'registration-candidates'] as const,
+  registrationCandidates: (organizationId: string, query: object) =>
+    [...participantKeys.registrationCandidateLists(organizationId), query] as const,
 };

@@ -25,6 +25,14 @@ export interface ParticipantListOptions {
   cursor: { value: string; id: string } | null;
 }
 
+export interface ParticipantRegistrationCandidatesOptions {
+  eventId: string;
+  q: string;
+  sort: ParticipantSort;
+  limit: number;
+  cursor: { value: string; id: string } | null;
+}
+
 export interface ParticipantView {
   id: string;
   firstName: string;

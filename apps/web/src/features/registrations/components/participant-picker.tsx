@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Search, UserRound } from 'lucide-react';
 import { FormField } from '@/components/forms/form-field';
@@ -7,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { getApiErrorMessage } from '@/lib/api/messages';
-import { useParticipantSearchQuery } from '@/features/participants/hooks/use-participants';
+import { useParticipantRegistrationCandidatesQuery } from '@/features/participants/hooks/use-participants';
 import type { ParticipantView } from '@/features/participants/participants.types';
 
 export interface ParticipantSelection {
@@ -37,7 +36,7 @@ export function ParticipantPicker({
   const searchEnabled =
     eventId.length > 0 && debouncedTerm.length >= 2 && value === null && !disabled;
 
-  const searchQuery = useParticipantSearchQuery(
+  const searchQuery = useParticipantRegistrationCandidatesQuery(
     organizationId,
     { eventId, q: debouncedTerm, limit: 8, sort: 'lastName' },
     searchEnabled,
@@ -90,6 +89,10 @@ export function ParticipantPicker({
               }}
             />
           </div>
+
+          {eventId.length === 0 ? (
+            <p className="text-xs text-warning">Sélectionnez d'abord un événement.</p>
+          ) : null}
 
           {eventId.length === 0 ? (
             <p className="text-xs text-warning">Sélectionnez d'abord un événement.</p>

@@ -34,6 +34,14 @@ export interface ParticipantListQuery {
   sort: ParticipantSort;
 }
 
+export interface ParticipantRegistrationCandidatesQuery {
+  limit: number;
+  cursor?: string;
+  eventId: string;
+  q: string;
+  sort: ParticipantSort;
+}
+
 export interface ParticipantWritePayload {
   firstName: string;
   lastName: string;

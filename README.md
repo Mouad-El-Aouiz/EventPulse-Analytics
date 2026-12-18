@@ -174,188 +174,59 @@ Les artefacts générés sont écrits dans `apps/api/dist/` et la couverture dan
 
 ## Architecture actuelle
 
+EventPulse Analytics suit une architecture de **monolithe modulaire**, composée
+d'une API REST, d'une application web et d'un worker asynchrone.
+
 ```text
 EventPulse-Analytics/
 ├── apps/
-│   └── api/
-│       ├── src/
-│       │   ├── app.ts
-│       │   ├── index.ts
-│       │   ├── server.ts
-│       │   ├── config/
-│       │   │   ├── env.schema.ts
-│       │   │   ├── env.ts
-│       │   │   └── logger.ts
-│       │   ├── database/
-│       │   │   ├── check-connection.ts
-│       │   │   ├── check-migrations.ts
-│       │   │   ├── integrity-manifest.ts
-│       │   │   ├── integrity.ts
-│       │   │   ├── migration-safety.ts
-│       │   │   ├── prisma.ts
-│       │   │   └── verify-integrity.ts
-│       │   ├── errors/
-│       │   │   ├── app-error.ts
-│       │   │   ├── problem-details.ts
-│       │   │   └── validation-error.ts
-│       │   ├── http/
-│       │   │   ├── pagination.ts
-│       │   │   └── responses.ts
-│       │   ├── middleware/
-│       │   │   ├── error-handler.ts
-│       │   │   ├── request-logger.ts
-│       │   │   └── validate-request.ts
-│       │   ├── modules/
-│       │   │   ├── audit/
-│       │   │   │   └── audit.writer.ts
-│       │   │   ├── auth/
-│       │   │   │   ├── middleware/
-│       │   │   │   │   ├── authenticate.middleware.ts
-│       │   │   │   │   ├── require-origin.middleware.ts
-│       │   │   │   │   ├── tenant-context.middleware.ts
-│       │   │   │   │   └── user-rate-limit.middleware.ts
-│       │   │   │   ├── repositories/
-│       │   │   │   │   ├── auth-unit-of-work.ts
-│       │   │   │   │   ├── password-reset-token.repository.ts
-│       │   │   │   │   ├── session.repository.ts
-│       │   │   │   │   └── user.repository.ts
-│       │   │   │   ├── services/
-│       │   │   │   │   ├── password-reset.service.ts
-│       │   │   │   │   ├── password.service.ts
-│       │   │   │   │   ├── session.service.ts
-│       │   │   │   │   ├── token-hash.ts
-│       │   │   │   │   └── token.service.ts
-│       │   │   │   ├── auth.controller.ts
-│       │   │   │   ├── auth.errors.ts
-│       │   │   │   ├── auth.facade.ts
-│       │   │   │   ├── auth.mapper.ts
-│       │   │   │   ├── auth.module.ts
-│       │   │   │   ├── auth.routes.ts
-│       │   │   │   ├── auth.schemas.ts
-│       │   │   │   ├── auth.service.ts
-│       │   │   │   └── auth.types.ts
-│       │   │   └── organizations/
-│       │   │       └── organizations-reader.ts
-│       │   ├── routes/
-│       │   │   ├── index.ts
-│       │   │   ├── health.routes.ts
-│       │   │   └── v1/
-│       │   │       └── index.ts
-│       │   └── shared/
-│       │       ├── contracts/
-│       │       │   ├── auth-user-provisioner.ts
-│       │       │   └── organizations-reader.ts
-│       │       ├── http/
-│       │       │   ├── cookies.ts
-│       │       │   └── origin.ts
-│       │       ├── mail/
-│       │       │   └── null-mail.ts
-│       │       ├── ports/
-│       │       │   ├── audit.port.ts
-│       │       │   ├── clock.port.ts
-│       │       │   └── mail.port.ts
-│       │       ├── rate-limit/
-│       │       │   ├── create-rate-limiter.ts
-│       │       │   ├── in-memory-rate-limit.store.ts
-│       │       │   ├── rate-limit.errors.ts
-│       │       │   ├── rate-limit.store.ts
-│       │       │   ├── rate-limiter.ts
-│       │       │   └── redis-rate-limit.store.ts
-│       │       ├── redis/
-│       │       │   └── redis-connection.ts
-│       │       └── types/
-│       │           └── actor-context.ts
-│       ├── test/
-│       │   ├── http/
-│       │   │   ├── app.test.ts
-│       │   │   ├── auth-routes.test.ts
-│       │   │   ├── request-logger.test.ts
-│       │   │   ├── routes.test.ts
-│       │   │   ├── server.test.ts
-│       │   │   ├── supertest.test.ts
-│       │   │   └── validation.test.ts
-│       │   ├── integration/
-│       │   │   ├── global-setup.ts
-│       │   │   ├── helpers/
-│       │   │   ├── auth.test.ts
-│       │   │   ├── schema-integrity.test.ts
-│       │   │   ├── refund-cap.test.ts
-│       │   │   ├── immutability.test.ts
-│       │   │   ├── event-integrity.test.ts
-│       │   │   ├── api-key-scopes.test.ts
-│       │   │   ├── updated-at.test.ts
-│       │   │   ├── privileges.test.ts
-│       │   │   ├── indexes.test.ts
-│       │   │   └── partial-indexes.test.ts
-│       │   └── unit/
-│       │       ├── auth/
-│       │       │   ├── auth.schemas.test.ts
-│       │       │   ├── auth.service.test.ts
-│       │       │   ├── password-reset.service.test.ts
-│       │       │   ├── password.service.test.ts
-│       │       │   ├── session.service.test.ts
-│       │       │   └── token.service.test.ts
-│       │       ├── database/
-│       │       │   ├── integrity-manifest.test.ts
-│       │       │   ├── migration-safety.test.ts
-│       │       │   ├── prisma.test.ts
-│       │       │   └── test-database-guard.test.ts
-│       │       ├── errors/
-│       │       │   ├── app-error.test.ts
-│       │       │   ├── problem-details.test.ts
-│       │       │   └── validation-error.test.ts
-│       │       ├── http/
-│       │       │   ├── pagination.test.ts
-│       │       │   └── responses.test.ts
-│       │       ├── rate-limit/
-│       │       │   ├── rate-limiter.test.ts
-│       │       │   └── redis-rate-limit.store.test.ts
-│       │       ├── shared/
-│       │       │   └── http-security.test.ts
-│       │       ├── env-loader.test.ts
-│       │       ├── env.test.ts
-│       │       ├── get-runtime-info.test.ts
-│       │       ├── logger.test.ts
-│       │       └── server-import.test.ts
-│       ├── prisma/
-│       │   ├── migrations/
-│       │   │   ├── 20261121225300_init_database_schema/
-│       │   │   ├── 20261121231500_integrity_constraints/
-│       │   │   ├── 20261121232000_participant_merge_tenant_fk/
-│       │   │   ├── 20261122100000_api_key_scopes_constraint/
-│       │   │   ├── 20261122101000_event_integrity_constraints/
-│       │   │   ├── 20261122102000_refund_cap_trigger/
-│       │   │   ├── 20261122103000_immutability_triggers/
-│       │   │   ├── 20261122104000_touch_updated_at_trigger/
-│       │   │   ├── 20261122105000_trgm_indexes/
-│       │   │   ├── 20261122106000_runtime_privileges/
-│       │   │   ├── 20261123120000_auth_session_absolute_expiry/
-│       │   │   └── migration_lock.toml
-│       │   └── schema.prisma
-│       ├── package.json
-│       ├── tsconfig.build.json
-│       ├── tsconfig.json
-│       ├── vitest.config.ts
-│       └── vitest.integration.config.ts
-├── docs/
-│   ├── phase-1-discovery/
-│   ├── phase-2-ui-ux/
-│   ├── phase-3-architecture/
-│   └── phase-4-implementation/
-├── .env.example
-├── .gitattributes
-├── .gitignore
-├── .nvmrc
-├── .prettierignore
-├── .prettierrc.json
-├── LICENSE
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── config/          # Configuration et variables d'environnement
+│   │   │   ├── database/        # Prisma, migrations et intégrité
+│   │   │   ├── errors/          # Gestion centralisée des erreurs
+│   │   │   ├── http/            # Réponses et pagination
+│   │   │   ├── middleware/      # Middlewares HTTP
+│   │   │   ├── modules/
+│   │   │   │   ├── analytics/
+│   │   │   │   ├── audit/
+│   │   │   │   ├── audit-logs/
+│   │   │   │   ├── auth/
+│   │   │   │   ├── check-ins/
+│   │   │   │   ├── events/
+│   │   │   │   ├── exhibitors/
+│   │   │   │   ├── exports/
+│   │   │   │   ├── imports/
+│   │   │   │   ├── maintenance/
+│   │   │   │   ├── organizations/
+│   │   │   │   ├── participants/
+│   │   │   │   ├── refunds/
+│   │   │   │   ├── registrations/
+│   │   │   │   └── transactions/
+│   │   │   ├── routes/          # Routes HTTP et versionnement API
+│   │   │   ├── shared/          # Services et contrats partagés
+│   │   │   └── worker/          # Traitements asynchrones BullMQ
+│   │   ├── prisma/              # Schéma et migrations PostgreSQL
+│   │   └── test/                # Tests unitaires, HTTP et intégration
+│   │
+│   └── web/
+│       └── src/
+│           ├── app/              # Application et routage
+│           ├── components/      # Composants partagés
+│           ├── config/
+│           ├── features/        # Fonctionnalités métier
+│           ├── hooks/
+│           ├── lib/
+│           ├── stores/
+│           ├── styles/
+│           ├── test/
+│           └── types/
+│
+├── docs/                         # Documentation du projet
 ├── docker-compose.yml
-├── eslint.config.js
 ├── package.json
-├── package-lock.json
 ├── README.md
-└── tsconfig.base.json
-```
+└── .env.example
 
 ### Rôle des principaux fichiers
 
@@ -501,7 +372,22 @@ Le client Prisma est un singleton créé dans `src/database/prisma.ts`. Le serve
 
 `GET /health/ready` expose un signal opérationnel non sensible. Il répond `200` avec `status: "degraded"` et `checks.passwordResetEmail = { provider: "none", deliveryEnabled: false, reason: "no_provider_configured", intentionalNoOpInDevelopment }`. Le processus reste prêt à servir le trafic : l'absence de fournisseur mail est une limite fonctionnelle connue, pas une indisponibilité HTTP. Au démarrage, le serveur journalise également un avertissement structuré `Password reset email delivery is disabled`. Aucun secret, email ou jeton n'est exposé.
 
-Le préfixe `/api/v1` expose uniquement le module d'authentification à ce stade. Toute autre requête sous `/api/v1` ou ailleurs retourne une erreur `404` au format Problem Details.
+Le préfixe `/api/v1` expose les modules suivants :
+
+- `/auth` : authentification, sessions et réinitialisation du mot de passe.
+- `/organizations` et `/invitations` : organisations, membres, invitations et gestion des clés API.
+- `/events` : événements, responsables et types de billets.
+- `/participants` : participants, fusion et gestion des données personnelles.
+- `/registrations` : inscriptions et confirmations.
+- `/transactions` et `/refunds` : transactions, remboursements et suivi des paiements.
+- `/check-ins` : enregistrement et consultation des check-ins.
+- `/exhibitors` et les routes `/events/:eventId/booths` et `/booth-reservations` : exposants, stands et réservations.
+- `/imports` : prévisualisation et import de fichiers CSV.
+- `/exports` et `/reports` : génération et téléchargement des exports et rapports.
+- `/analytics` : indicateurs, revenus, audience et analyses événementielles.
+- `/audit-logs` : consultation des journaux d'audit.
+
+Les routes métier sont protégées selon les règles d'authentification, de permissions et d'isolation des organisations. Une route non reconnue retourne une erreur `404` au format Problem Details.
 
 ### Authentification
 
@@ -519,7 +405,7 @@ Le préfixe `/api/v1` expose uniquement le module d'authentification à ce stade
 ## Gestion des erreurs et sécurité HTTP
 
 - **Helmet** applique des en-têtes HTTP de sécurité.
-- **CORS** applique une allowlist explicite d'origines configurées par `CORS_ALLOWED_ORIGINS`, avec les credentials activés (indispensables au cookie de refresh), les méthodes `GET`, `POST`, `PATCH` et `DELETE`, et les en-têtes `Content-Type`, `Authorization` et `X-Request-Id`. Le cache de préflight est de 600 secondes. Les jokers sont refusés et, en production, aucune origine n'est autorisée sans configuration explicite.
+- **CORS** applique une allowlist explicite d'origines configurées par `CORS_ALLOWED_ORIGINS`, avec les credentials activés (indispensables au cookie de refresh), les méthodes `GET`, `POST`, `PATCH` et `DELETE`, et les en-têtes `Content-Type`, `Authorization`, `X-Request-Id` et `Idempotency-Key`. Le cache de préflight est de 600 secondes. Les jokers sont refusés et, en production, aucune origine n'est autorisée sans configuration explicite.
 - **Cookies** : le refresh token utilise un cookie `HttpOnly` `SameSite=Strict`, `Secure` en production, limité au chemin `/api/v1/auth`. La suppression réutilise les mêmes attributs de chemin, domaine et sécurité.
 - **Proxy** : `TRUST_PROXY_HOPS` fixe le nombre exact de proxys de confiance pour déterminer l'IP cliente utilisée par le rate limiting. La valeur booléenne `true` est refusée.
 - **Request ID** : un identifiant valide fourni dans `X-Request-Id` est conservé, sinon un UUID est généré. L'identifiant est renvoyé dans la réponse et associé au logger de la requête.
@@ -528,7 +414,7 @@ Le préfixe `/api/v1` expose uniquement le module d'authentification à ce stade
 - **Erreurs inattendues** : elles sont converties en réponse `500 INTERNAL_SERVER_ERROR` sans exposer les détails internes.
 - **Logger structuré** : Pino produit des logs JSON horodatés, avec le champ `service`, le contexte de requête et le masquage des champs sensibles courants tels que les mots de passe, tokens, en-têtes d'autorisation, cookies, secrets et clés API.
 
-L'authentification est implémentée. Le contrôle d'accès par rôle (RBAC) et les guards d'autorisation par ressource restent à construire dans une phase ultérieure.
+L'authentification, le contrôle d'accès basé sur les rôles (RBAC) et les autorisations au niveau des ressources sont implémentés. Les permissions sont vérifiées selon le rôle de l'utilisateur et le contexte de son organisation. Les accès refusés retournent une erreur `403`, tandis que les ressources appartenant à une autre organisation ne sont pas révélées et retournent une erreur `404`.
 
 ## Arrêt gracieux
 
@@ -551,37 +437,65 @@ Le processus n'appelle pas `process.exit()` lors d'un arrêt normal ; il se term
 
 ### Déjà présent
 
-- Monorepo npm et workspace `@eventpulse/api` ;
-- TypeScript strict en mode ESM avec scripts de build ;
-- configuration et validation des variables d'environnement ;
-- logger Pino structuré et masquage des données sensibles ;
-- middleware Request ID et logging HTTP ;
-- modèle d'erreur centralisé et réponses Problem Details ;
-- validation réutilisable des corps, paramètres de route et paramètres de requête avec Zod ;
-- utilitaires de réponses de succès et de pagination par curseur ;
-- application Express avec Helmet, CORS, limite JSON et gestion globale des erreurs ;
-- composition centralisée des routes et espace versionné `/api/v1` ;
-- endpoints `GET /health` et `GET /health/ready` (capacités dégradées non sensibles) ;
-- serveur HTTP natif avec arrêt gracieux, timeout, flush d'audit borné et gestion des signaux ;
-- PostgreSQL 16 local via Docker Compose ;
-- modèle de données métier Prisma (20 tables, 25 enums) et migrations versionnées ;
-- contraintes d'intégrité SQL : extensions `citext` et `pg_trgm`, contraintes d'unicité partielles, `CHECK`, clés étrangères composites multi-tenant et cohérence événementielle à 3 colonnes ;
-- triggers de plafond de remboursement, d'immuabilité (`check_ins`, `refunds`, `audit_logs`) et de `updated_at` ;
-- index trigram et séparation des privilèges entre rôle de migration et rôle runtime `eventpulse_app` ;
-- vérificateur de catalogue PostgreSQL, scanner de migrations et manifeste d'intégrité ;
-- tests d'intégrité PostgreSQL sur base `_test` dédiée ;
-- authentification complète : Argon2id, JWT d'accès, refresh tokens opaques avec rotation et détection de réutilisation, sessions glissantes et absolues, cookie `HttpOnly`/`SameSite=Strict` ;
-- sélection d'organisation, changement d'organisation, listing et révocation de sessions ;
-- réinitialisation de mot de passe à usage unique avec invalidation des jetons antérieurs ;
-- rate limiting Redis, verrouillage progressif limité à compte+IP et échec fermé en production ;
-- tests Redis réels conditionnels via le service `redis-test` isolé ;
-- audit des événements d'authentification via `AuditPort`, avec flush borné au shutdown ;
-- Prisma Client, connexion au démarrage, fermeture au shutdown et contrôle `SELECT 1` ;
-- tests unitaires, HTTP et d'intégration PostgreSQL avec Vitest et Supertest ;
+**Application et architecture**
+- Monorepo npm avec deux applications : API Express/TypeScript et frontend React/TypeScript.
+- Architecture modulaire (monolithe modulaire) avec worker BullMQ séparé.
+- PostgreSQL, Prisma et Redis.
+- Configuration validée des variables d'environnement.
+- Docker Compose pour l'environnement local.
+- Build TypeScript strict et scripts de qualité.
+
+**Authentification et sécurité**
+- Authentification Argon2id, JWT et refresh tokens avec rotation et détection de réutilisation.
+- Gestion des sessions et changement d'organisation active.
+- RBAC à cinq rôles : OWNER, ADMIN, EVENT_MANAGER, ANALYST et VIEWER.
+- Isolation multi-tenant et autorisations au niveau des ressources.
+- Invitations, gestion des membres et administration des clés API.
+- Journalisation d'audit et protections HTTP.
+
+**Gestion événementielle**
+- Gestion des événements et de leur cycle de vie.
+- Gestion des participants et de leurs données.
+- Inscriptions et types de billets.
+- Transactions, paiements et remboursements.
+- Check-ins manuels et imports CSV, avec gestion des doublons et des check-ins invalides.
+- Gestion des exposants, des stands et des réservations.
+- Fusion contrôlée des participants.
+
+**Analytique et reporting**
+- Dashboard et KPI.
+- Analyses événementielles, financières et d'audience.
+- Analyses des exposants et analyses avancées.
+- Rapports et exports CSV, XLSX et PDF.
+- Génération asynchrone des imports et exports avec BullMQ.
+- Stockage privé des fichiers exportés et contrôle des accès.
+
+**Qualité et tests**
+- Tests unitaires et HTTP avec Vitest et Supertest.
+- Tests d'intégration PostgreSQL et Redis.
 - ESLint et Prettier.
+- Vérifications de build, de types et d'intégrité des données.
+
+**Démonstration**
+- Application déployée sur Railway avec frontend et API séparés.
+- Environnement de démonstration alimenté par des données synthétiques.
+- Comptes de démonstration permettant de découvrir plusieurs niveaux de permissions.
 
 ### Hors périmètre V1
 
-Machine Ingestion, email réel, Socket.IO, OpenAPI exécutable, CI/CD, déploiement applicatif, Excel/XLSX, CRUD exposants complet, Playwright E2E complet, Sentry, reset recruteur automatique et autres éléments sont documentés dans [Périmètre V1](docs/V1_SCOPE.md).
+Les éléments suivants ne sont pas implémentés ou ne sont pas finalisés dans cette version :
 
-Les API Keys sont conservées comme ressources administratives. Elles ne fournissent aucune authentification externe machine en V1.
+- Ingestion machine externe et authentification des requêtes par `X-API-Key` : les clés API restent disponibles pour leur gestion administrative, mais aucun endpoint d'ingestion machine n'est exposé.
+- Envoi réel d'emails : le fournisseur mail est volontairement désactivé.
+- Notifications temps réel via Socket.IO.
+- Documentation OpenAPI exécutable.
+- Pipeline CI/CD automatisé.
+- Import de fichiers Excel/XLSX : seuls les imports CSV sont pris en charge.
+- Tests E2E Playwright complets.
+- Intégration Sentry.
+- Réinitialisation automatique périodique des données de démonstration.
+- Déploiement et exploitation de niveau production commerciale : supervision complète, SLA et processus opérationnels associés.
+
+Le déploiement Railway actuel sert à la démonstration du projet et ne signifie pas que toutes les exigences d'une exploitation commerciale en production sont couvertes.
+
+Les détails du périmètre et des décisions V1 sont disponibles dans [Périmètre V1](docs/V1_SCOPE.md).

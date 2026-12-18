@@ -9,6 +9,7 @@ import {
   participantParamsSchema,
   participantRegistrationsQuerySchema,
   updateParticipantBodySchema,
+  participantRegistrationCandidatesQuerySchema,
 } from './participants.schemas.js';
 
 export interface ParticipantsRoutesDependencies {
@@ -36,6 +37,14 @@ export function createParticipantsRouter(deps: ParticipantsRoutesDependencies): 
     validateRequest({ query: participantListQuerySchema }),
     deps.controller.listParticipants,
   );
+
+  router.get(
+    '/registration-candidates',
+    piiReaders,
+    validateRequest({ query: participantRegistrationCandidatesQuerySchema }),
+    deps.controller.listRegistrationCandidates,
+  );
+
   router.post(
     '/',
     piiReaders,

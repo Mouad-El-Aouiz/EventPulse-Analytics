@@ -26,6 +26,7 @@ import type {
   CreateParticipantBody,
   MergeParticipantsBody,
   ParticipantListQuery,
+  ParticipantRegistrationCandidatesQuery,
   ParticipantRegistrationsQuery,
   UpdateParticipantBody,
 } from './participants.schemas.js';
@@ -88,6 +89,50 @@ export class ParticipantsService {
         to: query.to,
         managerMembershipId: actor.role === 'EVENT_MANAGER' ? actor.membershipId : undefined,
       },
+      sort,
+      limit: query.limit,
+      cursor,
+    });
+
+    const hasMore = rows.length > query.limit;
+    const page = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = page.at(-1);
+
+    return {
+      items: page.map(toParticipantView),
+      nextCursor:
+        hasMore && last !== undefined ? encodeCursor(this.sortValue(last, sort), last.id) : null,
+    };
+  }
+
+  async listRegistrationCandidates(
+    actor: ActorContext,
+    query: ParticipantRegistrationCandidatesQuery,
+  ): Promise<Page<ParticipantView>> {
+    const event = await this.options.repository.findEventScope(actor.organizationId, query.eventId);
+
+    if (event === null) {
+      throw eventNotFoundError();
+    }
+
+    if (actor.role === 'EVENT_MANAGER' && event.managerMembershipId !== actor.membershipId) {
+      throw forbiddenError();
+    }
+
+    const sort = parseSort(query.sort);
+    const cursor = query.cursor === undefined ? null : decodeCursor(query.cursor);
+
+    if (
+      cursor !== null &&
+      sort.field === 'createdAt' &&
+      Number.isNaN(new Date(cursor.value).getTime())
+    ) {
+      throw cursorInvalidError();
+    }
+
+    const rows = await this.options.repository.listRegistrationCandidates(actor.organizationId, {
+      eventId: query.eventId,
+      q: query.q,
       sort,
       limit: query.limit,
       cursor,

@@ -1,6 +1,10 @@
 import type { Event, Participant, Prisma, PrismaClient, RegistrationStatus } from '@prisma/client';
 import type { DatabaseClient } from '../../shared/database/database-client.js';
-import type { ParticipantListOptions, ParticipantSort } from './participants.types.js';
+import type {
+  ParticipantListOptions,
+  ParticipantRegistrationCandidatesOptions,
+  ParticipantSort,
+} from './participants.types.js';
 
 export interface ParticipantCreateData {
   organizationId: string;
@@ -147,6 +151,52 @@ export class ParticipantsRepository {
         },
       });
     }
+
+    if (options.cursor !== null) {
+      conditions.push(cursorWhere(options.sort, options.cursor));
+    }
+
+    const order: Prisma.ParticipantOrderByWithRelationInput =
+      options.sort.field === 'email'
+        ? { email: options.sort.direction }
+        : options.sort.field === 'lastName'
+          ? { lastName: options.sort.direction }
+          : { createdAt: options.sort.direction };
+
+    return this.client.participant.findMany({
+      where: { organizationId, AND: conditions },
+      orderBy: [order, { id: options.sort.direction }],
+      take: options.limit + 1,
+    });
+  }
+
+  listRegistrationCandidates(
+    organizationId: string,
+    options: ParticipantRegistrationCandidatesOptions,
+  ): Promise<Participant[]> {
+    const conditions: Prisma.ParticipantWhereInput[] = [
+      { deletedAt: null },
+      { anonymizedAt: null },
+      { erasedAt: null },
+      { mergedIntoParticipantId: null },
+      {
+        OR: [
+          { firstName: { contains: options.q, mode: 'insensitive' } },
+          { lastName: { contains: options.q, mode: 'insensitive' } },
+          { email: { contains: options.q, mode: 'insensitive' } },
+        ],
+      },
+      {
+        registrations: {
+          none: {
+            organizationId,
+            eventId: options.eventId,
+            deletedAt: null,
+            status: { not: 'CANCELLED' },
+          },
+        },
+      },
+    ];
 
     if (options.cursor !== null) {
       conditions.push(cursorWhere(options.sort, options.cursor));

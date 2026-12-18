@@ -315,13 +315,16 @@ describe('CORS', () => {
       .options('/health')
       .set('Origin', DEVELOPMENT_ORIGIN)
       .set('Access-Control-Request-Method', 'POST')
-      .set('Access-Control-Request-Headers', 'content-type,authorization,x-request-id');
+      .set(
+        'Access-Control-Request-Headers',
+        'content-type,authorization,x-request-id,idempotency-key',
+      );
 
     expect(response.status).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe(DEVELOPMENT_ORIGIN);
     expect(response.headers['access-control-allow-methods']).toBe('GET,POST,PATCH,DELETE');
     expect(response.headers['access-control-allow-headers']).toBe(
-      'Content-Type,Authorization,X-Request-Id',
+      'Content-Type,Authorization,X-Request-Id,Idempotency-Key',
     );
     expect(response.headers['access-control-max-age']).toBe('600');
     expect(response.headers['access-control-allow-credentials']).toBe('true');

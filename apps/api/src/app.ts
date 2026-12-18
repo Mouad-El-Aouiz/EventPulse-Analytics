@@ -19,7 +19,12 @@ const ROUTE_NOT_FOUND_DETAIL = 'The requested resource was not found.';
 
 const FALLBACK_DEVELOPMENT_ORIGIN = 'http://localhost:5173';
 const CORS_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'];
-const CORS_ALLOWED_HEADERS = ['Content-Type', 'Authorization', 'X-Request-Id'];
+const CORS_ALLOWED_HEADERS = [
+  'Content-Type',
+  'Authorization',
+  'X-Request-Id',
+  'Idempotency-Key',
+];
 const CORS_MAX_AGE_SECONDS = 600;
 
 function resolveAllowedOrigins(): string[] {

@@ -2,23 +2,31 @@
 
 ## 1. Architecture de déploiement
 
-EventPulse Analytics est déployé sous forme d'un service Node.js combiné :
+Le déploiement actuel d'EventPulse Analytics utilise deux services Railway distincts :
 
-- Frontend React compilé et servi par Express.
+### Service Web
+
+- Application React compilée avec Vite.
+- Servie avec `vite preview`.
+- Domaine public : `https://eventpulseweb-production.up.railway.app`.
+- Variable de build `VITE_API_BASE_URL` pointant vers l'API.
+
+### Service API
+
 - API REST Express sous `/api/v1`.
-- Workers BullMQ pour les imports, exports et tâches de maintenance.
-- PostgreSQL hébergé sur Neon.
-- Redis hébergé sur Upstash.
-
-Le processus combiné démarre avec :
+- Workers BullMQ démarrés avec le processus API.
+- Commande de démarrage :
 
 ```bash
 npm run start:combined --workspace @eventpulse/api
 ```
 
-Le frontend, l'API et les cookies d'authentification partagent la même origine. Ne pas séparer le frontend et l'API sur des domaines différents sans revoir la configuration CORS et les cookies.
+### Service de données
 
-Railway fournit le port via `PORT`. Le serveur doit écouter sur `0.0.0.0`.
+- PostgreSQL hébergé sur Neon.
+- Redis hébergé sur Upstash.
+- Stockage temporaire des fichiers sous `/tmp/eventpulse-storage`.
+
 
 ## 2. Limites du forfait Railway Free
 
@@ -87,37 +95,62 @@ Elle sera configurée dans `REDIS_URL`.
 
 Ne jamais publier cette URL dans Git ou dans la documentation.
 
-## 5. Créer le projet Railway
+## 5. Créer les services Railway
 
-1. Ouvrir le tableau de bord Railway.
-2. Créer un nouveau projet.
-3. Choisir le déploiement depuis GitHub.
-4. Sélectionner le dépôt `Mouad-El-Aouiz/EventPulse-Analytics`.
-5. Sélectionner la branche `main` après sa fusion.
-6. Configurer le service à partir de la racine du dépôt.
+Le déploiement utilise deux services depuis le même dépôt GitHub :
+`Mouad-El-Aouiz/EventPulse-Analytics`, branche `main`.
 
-Paramètres du service :
+### 5.1 Service Web
 
 | Paramètre | Valeur |
 |---|---|
 | Root Directory | `/` |
 | Builder | Railpack |
-| Build Command | `npm ci --include=dev --no-audit --no-fund && npm run build` |
-| Start Command | `npm run start:combined --workspace @eventpulse/api` |
-| Healthcheck Path | `/health` |
-| Healthcheck Timeout | `30` secondes |
+| Build Command | `npm ci --include=dev --no-audit --no-fund && npm run build --workspace=@eventpulse/web` |
+| Start Command | `npm run preview --workspace=@eventpulse/web -- --host 0.0.0.0 --port $PORT` |
+| Domaine | `eventpulseweb-production.up.railway.app` |
 
-Définir également :
+Variable de build obligatoire :
 
 ```text
-NODE_VERSION=22.24.0
+VITE_API_BASE_URL=https://eventpulseapi-production.up.railway.app/api/v1
 ```
+Le domaine Web doit être autorisé par allowedHosts dans apps/web/vite.config.ts.
 
-Le dépôt contient `.node-version` et `.nvmrc` pour fixer la version Node.js.
+### 5.2 Service API
+
+| Paramètre | Valeur |
+|---|---|
+| Root Directory | / |
+| Builder | Railpack |
+| Build Command | npm ci --include=dev --no-audit --no-fund && npm run build |
+| Start Command | npm run start:combined --workspace @eventpulse/api |
+| Healthcheck Path | /health |
+| Healthcheck Timeout | 30 secondes |
+| Domaine | eventpulseapi-production.up.railway.app |
+
+Le service API démarre également les workers BullMQ.
+
+Chaque service doit utiliser la branche main et être déployé indépendamment.
+
+
+**Attention :** cette section décrit les paramètres que nous avons identifiés dans le déploiement actuel. Ne modifie aucun paramètre sur Railway.
 
 ## 6. Configurer les variables d'environnement
 
-Configurer les variables suivantes dans le service Railway :
+Les variables sont configurées séparément dans les deux services Railway.
+
+### 6.1 Service Web
+
+| Variable | Valeur |
+|---|---|
+| `VITE_API_BASE_URL` | `https://eventpulseapi-production.up.railway.app/api/v1` |
+
+Cette variable doit être disponible pendant le build Vite.
+
+### 6.2 Service API
+
+Configurer les variables suivantes dans le service API :
 
 | Variable | Valeur |
 |---|---|
@@ -132,7 +165,7 @@ Configurer les variables suivantes dans le service Railway :
 | `PASSWORD_RESET_TOKEN_PEPPER` | Secret aléatoire |
 | `INVITATION_TOKEN_PEPPER` | Secret aléatoire |
 | `API_KEY_PEPPER` | Secret aléatoire |
-| `CORS_ALLOWED_ORIGINS` | Origine HTTPS Railway générée |
+| `CORS_ALLOWED_ORIGINS` | `https://eventpulseweb-production.up.railway.app` |
 | `AUTH_COOKIE_SECURE` | `true` |
 | `AUTH_RATE_LIMIT_FAIL_CLOSED` | `true` |
 | `TRUST_PROXY_HOPS` | `1` |
@@ -145,20 +178,25 @@ Configurer les variables suivantes dans le service Railway :
 
 Les cinq secrets doivent être générés indépendamment et ne doivent jamais être commis dans Git.
 
-`CORS_ALLOWED_ORIGINS` doit correspondre exactement au domaine HTTPS généré par Railway, sans slash final.
+Les URLs Neon et Upstash ne doivent jamais être publiées dans la documentation.
 
-Ne pas remplacer les URLs Neon et Upstash par des URLs fictives ou des valeurs locales.
+`CORS_ALLOWED_ORIGINS` doit contenir exactement l'origine HTTPS du frontend, sans slash final.
 
 ## 7. Premier déploiement
 
-1. Vérifier que les migrations Neon sont appliquées.
-2. Vérifier les variables d'environnement.
-3. Générer le domaine public Railway dans les paramètres réseau du service.
-4. Renseigner ce domaine dans `CORS_ALLOWED_ORIGINS`.
-5. Lancer le déploiement.
-6. Examiner les logs de compilation et de démarrage.
+Avant le premier déploiement ou après une modification importante :
 
-Le démarrage doit confirmer :
+1. Vérifier que les deux services Railway utilisent le dépôt GitHub et la branche `main`.
+2. Vérifier que les migrations Prisma sont appliquées sur la base Neon.
+3. Vérifier les variables d'environnement du service API et du service Web.
+4. Vérifier que chaque service possède son propre domaine public.
+5. Vérifier que `CORS_ALLOWED_ORIGINS` contient exactement l'origine du service Web.
+6. Déployer d'abord le service API.
+7. Vérifier son démarrage et son endpoint `/health`.
+8. Déployer ensuite le service Web.
+9. Examiner les logs des deux services.
+
+Le démarrage de l'API doit confirmer :
 
 - Connexion PostgreSQL.
 - Connexion Redis.
@@ -170,35 +208,48 @@ Ne pas considérer un build réussi comme une preuve que toute l'application fon
 
 ## 8. Vérifications après déploiement
 
-Tester les routes suivantes :
+### 8.1 Service Web
 
 | URL | Résultat attendu |
 |---|---|
-| `/` | Interface React |
-| `/health` | HTTP 200 et `{"status":"ok"}` |
-| `/events` | Application React |
-| `/api/v1/events` | Réponse API, authentification requise |
+| `https://eventpulseweb-production.up.railway.app/` | Interface React |
+| `https://eventpulseweb-production.up.railway.app/events` | Application React avec navigation fonctionnelle |
 
 Vérifier également :
+- Le chargement des fichiers JavaScript et CSS.
+- L'absence d'erreurs dans la console du navigateur.
+- La communication avec l'API distante.
 
-- Les fichiers JavaScript et CSS.
-- La connexion et la déconnexion.
-- Le cookie de rafraîchissement.
-- Les accès PostgreSQL et Redis.
-- La création d'un événement.
-- Les inscriptions et check-ins.
-- Les tâches asynchrones.
-- Les logs et la consommation des crédits.
+### 8.2 Service API
 
-Le health check `/health` vérifie la disponibilité HTTP, pas l'intégralité des dépendances.
+| URL | Résultat attendu |
+|---|---|
+| `https://eventpulseapi-production.up.railway.app/health` | HTTP 200 et statut de santé OK |
+| `https://eventpulseapi-production.up.railway.app/api/v1/events` | Réponse API, authentification requise |
+
+### 8.3 Parcours fonctionnels
+
+Effectuer les vérifications suivantes depuis l'interface Web :
+
+- Connexion et déconnexion.
+- Navigation entre les principales pages.
+- Respect des permissions selon le rôle.
+- Création et consultation d'un check-in.
+- Consultation des événements et des participants.
+- Fonctionnement des imports et exports.
+- Absence d'erreurs CORS dans le navigateur.
+
+Vérifier les logs API et workers lorsqu'une opération asynchrone est exécutée.
 
 ## 9. Limites fonctionnelles de la démo
 
-- Les fichiers locaux sont temporaires.
+- Les données de démonstration sont synthétiques.
+- Les fichiers stockés sous `/tmp/eventpulse-storage` sont temporaires et ne sont pas persistants.
 - L'envoi réel des emails de réinitialisation de mot de passe n'est pas configuré.
-- Le compte recruteur préconfiguré et les données synthétiques doivent être préparés et testés avant de déclarer la démo publique prête.
-- Une stratégie de réinitialisation périodique des données doit être définie.
-- La consommation Railway doit être surveillée.
+- Le compte de démonstration OWNER est préconfiguré et testé.
+- La réinitialisation automatique périodique des données n'est pas implémentée. Une intervention manuelle peut être nécessaire pour restaurer les données de démonstration.
+- Ce déploiement est destiné à une démonstration de portfolio, pas à une exploitation commerciale en production.
+- La consommation des crédits Railway doit être surveillée.
 
 ## 10. Sécurité et exploitation
 

@@ -156,7 +156,7 @@ function expectRefreshCookie(response: request.Response, value: string): void {
   expect(cookie).toContain(`ep_rt=${value}`);
   expect(cookie).toContain('Path=/api/v1/auth');
   expect(cookie).toContain('HttpOnly');
-  expect(cookie).toContain('SameSite=Strict');
+  expect(cookie).toContain('SameSite=None');
   expect(cookie).toContain('Secure');
 }
 

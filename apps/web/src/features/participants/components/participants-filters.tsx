@@ -46,8 +46,8 @@ export function ParticipantsFilters({
       className="rounded-xl border border-border bg-card p-4 shadow-sm"
       aria-label="Filtres des participants"
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="lg:col-span-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
+        <div className="xl:col-span-4">
           <label
             htmlFor="participant-q"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -69,7 +69,7 @@ export function ParticipantsFilters({
           ) : null}
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="xl:col-span-2">
           <label
             htmlFor="participant-country"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -89,7 +89,7 @@ export function ParticipantsFilters({
           ) : null}
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="xl:col-span-3">
           <label
             htmlFor="participant-region"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -104,7 +104,7 @@ export function ParticipantsFilters({
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="xl:col-span-3">
           <label
             htmlFor="participant-city"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -119,7 +119,7 @@ export function ParticipantsFilters({
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="xl:col-span-2">
           <label
             htmlFor="participant-from"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -134,7 +134,7 @@ export function ParticipantsFilters({
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="xl:col-span-2">
           <label
             htmlFor="participant-to"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -149,7 +149,7 @@ export function ParticipantsFilters({
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="xl:col-span-4">
           <label
             htmlFor="participant-sort"
             className="mb-1 block text-xs font-medium text-muted-foreground"
@@ -172,7 +172,7 @@ export function ParticipantsFilters({
           </Select>
         </div>
 
-        <div className="flex items-end justify-end gap-2 sm:col-span-2 lg:col-span-3">
+        <div className="flex items-end justify-end gap-2 sm:col-span-2 xl:col-span-4">
           <Button
             type="button"
             variant="ghost"

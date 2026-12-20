@@ -153,15 +153,13 @@ export function EventsFilters({ filters, onApply, onReset, disabled = false }: E
           </Select>
         </div>
 
-        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-5">
-          {rangeInvalid ? (
-            <p className="text-xs text-danger" role="alert">
-              La date de fin doit être postérieure à la date de début.
-            </p>
-          ) : null}
-        </div>
+        {rangeInvalid ? (
+          <p className="text-xs text-danger sm:col-span-2 lg:col-span-4" role="alert">
+            La date de fin doit être postérieure à la date de début.
+          </p>
+        ) : null}
 
-        <div className="flex items-end justify-end gap-2">
+        <div className="flex items-end justify-end gap-2 sm:col-span-2 lg:col-span-5">
           <Button
             type="button"
             variant="ghost"

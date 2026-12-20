@@ -172,7 +172,7 @@ export function ParticipantsFilters({
           </Select>
         </div>
 
-        <div className="flex items-end gap-2 lg:col-span-3 lg:justify-end">
+        <div className="flex items-end justify-end gap-2 sm:col-span-2 lg:col-span-3">
           <Button
             type="button"
             variant="ghost"

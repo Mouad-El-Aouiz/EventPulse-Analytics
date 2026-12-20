@@ -13,7 +13,7 @@ function baseOptions(config: RefreshCookieConfig): CookieOptions {
   return {
     httpOnly: true,
     secure: config.secure,
-    sameSite: 'strict',
+    sameSite: config.secure ? 'none' : 'lax',
     path: REFRESH_COOKIE_PATH,
     ...(config.domain === undefined ? {} : { domain: config.domain }),
   };

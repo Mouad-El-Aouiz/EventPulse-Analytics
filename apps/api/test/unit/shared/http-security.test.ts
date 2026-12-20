@@ -66,7 +66,7 @@ describe('refresh cookie', () => {
     expect(cookie).toHaveBeenCalledWith(REFRESH_COOKIE_NAME, 'token', {
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: 'none',
       path: REFRESH_COOKIE_PATH,
       domain: 'example.com',
       maxAge: 604_800_000,
@@ -93,7 +93,7 @@ describe('refresh cookie', () => {
     expect(clearCookie).toHaveBeenCalledWith(REFRESH_COOKIE_NAME, {
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: 'none',
       path: REFRESH_COOKIE_PATH,
       domain: 'example.com',
     });

@@ -24,8 +24,7 @@ export type Capability =
   | 'reports.view'
   | 'admin.members'
   | 'admin.settings'
-  | 'admin.audit'
-  | 'admin.apiKeys';
+  | 'admin.audit';
 
 const ALL_ROLES: Role[] = ['OWNER', 'ADMIN', 'EVENT_MANAGER', 'ANALYST', 'VIEWER'];
 const ADMIN_ROLES: Role[] = ['OWNER', 'ADMIN'];
@@ -57,7 +56,6 @@ const MATRIX: Record<Capability, Role[]> = {
   'admin.members': ADMIN_ROLES,
   'admin.settings': ADMIN_ROLES,
   'admin.audit': ADMIN_ROLES,
-  'admin.apiKeys': ADMIN_ROLES,
 };
 
 export function can(role: Role | null | undefined, capability: Capability): boolean {

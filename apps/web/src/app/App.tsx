@@ -147,11 +147,6 @@ const AdminSettingsPage = lazy(() =>
     default: module.AdminSettingsPage,
   })),
 );
-const AdminApiKeysPage = lazy(() =>
-  import('@/features/admin/pages/admin-api-keys-page').then((module) => ({
-    default: module.AdminApiKeysPage,
-  })),
-);
 const AdminAuditPage = lazy(() =>
   import('@/features/admin/pages/admin-audit-page').then((module) => ({
     default: module.AdminAuditPage,
@@ -399,14 +394,6 @@ export function App() {
             element={
               <RequireCapability capability="admin.settings">
                 <AdminSettingsPage />
-              </RequireCapability>
-            }
-          />
-          <Route
-            path="/admin/api-keys"
-            element={
-              <RequireCapability capability="admin.apiKeys">
-                <AdminApiKeysPage />
               </RequireCapability>
             }
           />

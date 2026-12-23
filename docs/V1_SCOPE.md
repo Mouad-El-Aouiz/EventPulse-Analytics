@@ -1,54 +1,105 @@
 # Périmètre V1 — EventPulse Analytics
 
-Ce document distingue les fonctionnalités du V1 des fonctionnalités historiques ou futures.
+Ce document définit le périmètre fonctionnel de la V1 et distingue les fonctionnalités livrées, les fonctionnalités reportées en V2 et les améliorations futures.
 
-## Fonctionnalités V1
+La V1 privilégie un socle métier cohérent, fonctionnel et démontrable. Une fonctionnalité partiellement implémentée ou dépendante d'un service externe non disponible ne doit pas être présentée comme une fonctionnalité V1 opérationnelle.
 
-- Authentification, sessions, JWT, RBAC et isolement organisationnel.
-- Gestion des événements, participants, inscriptions, billets, paiements, remboursements et check-ins.
+## 1. Fonctionnalités V1
+
+### Authentification et sécurité
+- Authentification des utilisateurs et gestion des sessions.
+- Gestion des rôles et permissions (RBAC).
+- Isolement des données par organisation.
+- Contrôle d'accès aux ressources et protection des données.
+- Gestion des organisations et de leurs utilisateurs dans les limites réellement implémentées.
+
+### Gestion événementielle
+- Gestion des événements.
+- Gestion des participants.
+- Gestion des inscriptions.
+- Gestion des billets.
+- Gestion des transactions et remboursements.
+- Gestion des check-ins.
 - Gestion des exposants, stands et réservations de stands.
-- Fusion restreinte des participants avec protections financières, check-ins et conflits d'inscription.
-- Imports CSV avec aperçu, validation, idempotence et traitement BullMQ.
-- Rapports, exports CSV/XLSX/PDF et historique.
-- Analytics, KPI, audit des opérations et administration des organisations.
-- Création, rotation et révocation des API Keys administratives.
+- Fusion contrôlée des participants avec protections contre les conflits financiers, les check-ins et les inscriptions.
 
-## Hors périmètre V1
+### Importation et exportation
+- Importation de fichiers CSV.
+- Aperçu et validation des données importées.
+- Traitement asynchrone des imports avec BullMQ.
+- Gestion de l'idempotence lorsque prise en charge.
+- Exports CSV, XLSX et PDF.
+- Historique des opérations d'importation et d'exportation.
 
-| Élément | Statut actuel | Motif d'exclusion | Données ou implémentation résiduelle |
-|---|---|---|---|
-| Machine Ingestion API | Aucun endpoint actif | Décision EP-002 | API Keys administratives conservées ; provenance historique `INGESTION_API` conservée |
-| Authentification machine `X-API-Key` | Absent | Décision EP-002 | Aucun middleware machine |
-| Workers dédiés à la machine ingestion | Absents | Décision EP-002 | Workers d'import/export/maintenance conservés |
-| Détection automatique des participants dupliqués | Absente | Décision EP-001 | Recherche manuelle conservée |
-| Livraison réelle des emails | Absente | Décision EP-003 | `NullMailPort`, erreurs 503, tokens sécurisés conservés |
-| Socket.IO / mises à jour temps réel | Absent | Portée SHOULD non implementée | Polling et requêtes REST conservés |
-| OpenAPI/Swagger exécutable | Absent | Pas d'outil ni contrat exécutable | `API_DESIGN.md` reste la référence humaine |
-| CI/CD automatisé | Absent | Infrastructure hors périmètre | Docker Compose local conservé |
-| Images Docker applicatives et déploiement géré | Absents | Infrastructure hors périmètre | API, worker et frontend démarrés séparément |
-| Imports Excel/XLSX | Absents | CSV confirmé comme format V1 | Le backend refuse les fichiers XLS/XLSX |
-| Template CSV téléchargeable | Absent | Aucun workflow réellement implémenté | Le formulaire accepte les fichiers CSV |
-| Progression vivante détaillée | Absente | Pas de Socket.IO ni UI complète | Statuts PENDING/PROCESSING/COMPLETED/FAILED conservés |
-| Suite Playwright E2E complète | Absente | Pas d'infrastructure navigateur complète | Tests Vitest, HTTP et intégration conservés |
-| Matrice automatisée complète des 77 règles | Absente | Qualité future | Tests métier ciblés conservés |
-| Matrice automatisée complète des 24 KPI | Absente | Qualité future | Calculs et tests KPI existants conservés |
-| Audit visuel/axe complet | Absent | Infrastructure future | Tests composants accessibles existants |
-| Sentry | Absent | Intégration future | Pino/logs structurés conservés |
-| Base de test pleinement éphémère | Absente | Aucun reset destructif | Base `_test` persistante et données UUID conservées |
-| Rétention des fichiers sources d'import | Politique non approuvée | Aucun arbitrage de durée approuvé | Purge désactivée tant que `IMPORT_FILE_RETENTION_DAYS` est absent |
+### Analytics et administration
+- Tableaux de bord et indicateurs KPI existants.
+- Rapports et analytics.
+- Journal d'audit des opérations.
+- Administration des organisations selon les permissions disponibles.
 
-## Prérequis séparés du V1
+## 2. Fonctionnalités reportées en V2
 
-La démonstration recruteur reste une préparation opérationnelle distincte :
+| Fonctionnalité | État / décision | Périmètre prévu pour V2 |
+|---|---|---|
+| Gestion des API Keys | Reportée | Création, consultation, rotation et révocation des clés administratives |
+| Authentification machine `X-API-Key` | Non active | Authentification des clients et systèmes externes |
+| Machine Ingestion API | Aucun endpoint actif | Réception de données depuis des systèmes externes |
+| Workers dédiés à l'ingestion machine | Absents | Traitement asynchrone des données ingérées |
+| Réinitialisation du mot de passe par email | Non opérationnelle sans livraison réelle des emails | Workflow complet de demande, génération et validation du lien de réinitialisation |
+| Livraison réelle des emails | Absente | Intégration d'un fournisseur d'email et gestion de la livraison |
+| Détection automatique des participants dupliqués | Absente | Détection et proposition de rapprochement automatique |
+| Socket.IO et mises à jour temps réel | Non implémentés | Notifications et mises à jour en temps réel |
+| Imports Excel/XLSX | Absents | Importation de fichiers Excel |
+| Template CSV téléchargeable | Absent | Téléchargement de modèles adaptés aux imports |
 
-- Compte recruteur préconfiguré.
-- Jeu de données synthétiques.
-- Réinitialisation reproductible.
-- Environnement isolé.
-- Vérification périodique des workflows.
+Les éléments reportés en V2 ne doivent pas être considérés comme des fonctionnalités V1 actives. Les composants techniques encore utilisés par la V1 ne doivent toutefois pas être supprimés sans analyse de leurs dépendances.
 
-Ces éléments ne constituent pas des fonctionnalités métier V1 et ne sont pas implémentés dans ce dépôt.
+## 3. Améliorations futures — hors périmètre fonctionnel V1
 
-## Règle de documentation
+| Élément | État actuel | Orientation |
+|---|---|---|
+| OpenAPI / Swagger exécutable | Absent | Définir un contrat API exécutable |
+| CI/CD automatisé | Absent | Automatiser les contrôles et déploiements |
+| Images Docker applicatives et déploiement géré | Absents | Améliorer l'industrialisation du déploiement |
+| Suite Playwright E2E complète | Absente | Étendre les tests de bout en bout |
+| Couverture automatisée complète des règles métier | Absente | Étendre progressivement les tests des règles métier |
+| Couverture automatisée complète des KPI | Absente | Étendre les tests des calculs analytiques |
+| Audit visuel et axe complet | Absent | Renforcer les contrôles d'accessibilité |
+| Sentry | Absent | Ajouter une plateforme de suivi des erreurs |
+| Base de test pleinement éphémère | Absente | Isoler et automatiser les environnements de test |
+| Politique de rétention des fichiers sources d'import | Non définie complètement | Définir et valider une politique de conservation |
 
-Les documents historiques peuvent conserver des décisions antérieures mais ne doivent pas les présenter comme une fonctionnalité V1 active. Toute ambiguïté est résolue par ce document.
+Le report de ces améliorations ne justifie pas la suppression des tests existants, des logs structurés ou des mécanismes de sécurité déjà utilisés.
+
+## 4. Démonstration recruteur — conservée dans le dépôt
+
+La préparation de la démonstration recruteur reste maintenue dans le dépôt V1. Elle constitue un dispositif de démonstration et non une fonctionnalité métier supplémentaire.
+
+Les éléments concernés comprennent notamment :
+- Les scripts de création et de préparation du compte de démonstration.
+- Les scripts de génération de données synthétiques.
+- Les données de démonstration nécessaires aux principaux parcours métier.
+- La documentation de préparation et d'utilisation de la démonstration.
+
+La présence de ces scripts dans le dépôt ne signifie pas que toutes les opérations de maintenance sont automatisées.
+
+Les éléments suivants restent des objectifs opérationnels à vérifier ou à compléter :
+- Isolation de l'environnement de démonstration.
+- Réinitialisation reproductible des données.
+- Vérification périodique des parcours métier.
+- Protection de l'environnement contre les abus.
+
+Les identifiants de démonstration et les secrets ne doivent jamais être publiés dans le dépôt ou dans la documentation publique.
+
+## 5. Principes de maintenance du périmètre
+
+1. Une fonctionnalité V1 doit être réellement utilisable et cohérente de bout en bout.
+2. Une fonctionnalité reportée en V2 ne doit pas rester présentée comme active dans l'interface ou la documentation V1.
+3. Un composant partagé ne doit pas être supprimé uniquement parce qu'une fonctionnalité V2 en dépend également.
+4. Les migrations, données historiques, enums et contraintes de base de données doivent être analysés avant toute suppression.
+5. Les tests existants qui protègent les fonctionnalités V1 doivent être conservés.
+6. Toute suppression de code doit être justifiée par l'absence d'utilisation, de dépendance et de responsabilité dans le périmètre retenu.
+7. La documentation technique doit rester cohérente avec le comportement réellement implémenté.
+
+En cas de contradiction entre un document historique et ce document, le présent périmètre fait référence pour la classification V1, V2 et améliorations futures.
+

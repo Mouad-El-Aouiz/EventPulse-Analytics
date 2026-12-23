@@ -7,7 +7,6 @@ import {
   FileDown,
   FileUp,
   Gauge,
-  KeyRound,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -153,12 +152,6 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
         to: '/admin/settings',
         icon: Settings,
         capability: 'admin.settings',
-      },
-      {
-        label: "Clés d'API",
-        to: '/admin/api-keys',
-        icon: KeyRound,
-        capability: 'admin.apiKeys',
       },
       {
         label: "Journal d'audit",

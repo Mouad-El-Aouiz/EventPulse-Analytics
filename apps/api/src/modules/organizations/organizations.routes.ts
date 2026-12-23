@@ -5,14 +5,11 @@ import type { OrganizationsController } from './organizations.controller.js';
 import {
   acceptInvitationBodySchema,
   acceptInvitationWithTokenBodySchema,
-  apiKeyParamsSchema,
-  createApiKeyBodySchema,
   createInvitationBodySchema,
   invitationParamsSchema,
   membershipParamsSchema,
   updateMembershipBodySchema,
-  updateOrganizationBodySchema,
-  rotateApiKeyBodySchema,
+  updateOrganizationBodySchema
 } from './organizations.schemas.js';
 
 export interface OrganizationsRoutesDependencies {
@@ -73,27 +70,6 @@ export function createOrganizationsRouter(deps: OrganizationsRoutesDependencies)
     validateRequest({ params: invitationParamsSchema }),
     deps.controller.revokeInvitation,
   );
-
-  router.get('/current/api-keys', adminOnly, deps.controller.listApiKeys);
-  router.post(
-    '/current/api-keys',
-    adminOnly,
-    validateRequest({ body: createApiKeyBodySchema }),
-    deps.controller.createApiKey,
-  );
-  router.post(
-    '/current/api-keys/:keyId/revoke',
-    adminOnly,
-    validateRequest({ params: apiKeyParamsSchema }),
-    deps.controller.revokeApiKey,
-  );
-  router.post(
-    '/current/api-keys/:keyId/rotate',
-    adminOnly,
-    validateRequest({ params: apiKeyParamsSchema, body: rotateApiKeyBodySchema }),
-    deps.controller.rotateApiKey,
-  );
-
   return router;
 }
 

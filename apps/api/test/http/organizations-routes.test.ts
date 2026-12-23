@@ -177,30 +177,6 @@ describe('organizations HTTP routes', () => {
     expect(services.memberships.remove).not.toHaveBeenCalled();
   });
 
-  it('rejects duplicate API key scopes', async () => {
-    const response = await request(app)
-      .post('/api/v1/organizations/current/api-keys')
-      .set('x-test-role', 'ADMIN')
-      .send({ name: 'Key', scopes: ['ingestion:write', 'ingestion:write'] });
-
-    expect(response.status).toBe(400);
-    expect(services.apiKeys.create).not.toHaveBeenCalled();
-  });
-
-  it('defaults API key scopes to ingestion:write', async () => {
-    const response = await request(app)
-      .post('/api/v1/organizations/current/api-keys')
-      .set('x-test-role', 'ADMIN')
-      .send({ name: 'Ingestion' });
-
-    expect(response.status).toBe(201);
-    expect(services.apiKeys.create).toHaveBeenCalledWith(
-      expect.anything(),
-      { name: 'Ingestion', scopes: ['ingestion:write'] },
-      expect.anything(),
-    );
-  });
-
   it('requires an authenticated actor but no tenant context to accept an invitation', async () => {
     const response = await request(app)
       .post('/api/v1/invitations/accept')
@@ -255,35 +231,33 @@ describe('organizations HTTP routes', () => {
     expect(services.invitations.acceptWithToken).not.toHaveBeenCalled();
   });
 
-  it('parses API key expiry dates and exposes the rotation route', async () => {
-    const create = await request(app)
-      .post('/api/v1/organizations/current/api-keys')
-      .set('x-test-role', 'ADMIN')
-      .send({ name: 'Expiring', expiresAt: '2026-12-01T00:00:00.000Z' });
+  it('does not expose API key routes in V1', async () => {
+    const responses = await Promise.all([
+      request(app)
+        .get('/api/v1/organizations/current/api-keys')
+        .set('x-test-role', 'ADMIN'),
+      request(app)
+        .post('/api/v1/organizations/current/api-keys')
+        .set('x-test-role', 'ADMIN')
+        .send({ name: 'Key' }),
+      request(app)
+        .post(`/api/v1/organizations/current/api-keys/${AUTH.sessionId}/revoke`)
+        .set('x-test-role', 'ADMIN'),
+      request(app)
+        .post(`/api/v1/organizations/current/api-keys/${AUTH.sessionId}/rotate`)
+        .set('x-test-role', 'ADMIN')
+        .send({}),
+    ]);
 
-    expect(create.status).toBe(201);
-    expect(services.apiKeys.create).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ expiresAt: new Date('2026-12-01T00:00:00.000Z') }),
-      expect.anything(),
-    );
+    expect(responses.map((response) => response.status)).toEqual([
+      404, 404, 404, 404,
+    ]);
 
-    const rotate = await request(app)
-      .post(`/api/v1/organizations/current/api-keys/${AUTH.sessionId}/rotate`)
-      .set('x-test-role', 'ADMIN')
-      .send({});
-    const malformed = await request(app)
-      .post('/api/v1/organizations/current/api-keys/not-a-uuid/rotate')
-      .set('x-test-role', 'ADMIN')
-      .send({});
-
-    expect(rotate.status).toBe(201);
-    expect(services.apiKeys.rotate).toHaveBeenCalledWith(
-      expect.anything(),
-      AUTH.sessionId,
-      {},
-      expect.anything(),
-    );
-    expect(malformed.status).toBe(400);
+    expect(services.apiKeys.list).not.toHaveBeenCalled();
+    expect(services.apiKeys.create).not.toHaveBeenCalled();
+    expect(services.apiKeys.revoke).not.toHaveBeenCalled();
+    expect(services.apiKeys.rotate).not.toHaveBeenCalled();
   });
+
+
 });

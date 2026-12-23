@@ -28,7 +28,6 @@ const CAPABILITY_LABELS: Record<Capability, string> = {
   'admin.members': 'à la gestion des membres',
   'admin.settings': 'aux paramètres de l’organisation',
   'admin.audit': 'au journal d’audit',
-  'admin.apiKeys': 'aux clés d’API',
 };
 
 export function RequireCapability({

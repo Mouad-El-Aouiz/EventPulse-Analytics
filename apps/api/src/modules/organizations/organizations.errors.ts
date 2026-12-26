@@ -138,3 +138,13 @@ export function apiKeyNotActiveError(): AppError {
     publicDetail: 'Only an active API key can be rotated.',
   });
 }
+
+export const INVITATION_MAIL_NOT_FAILED = 'INVITATION_MAIL_NOT_FAILED';
+
+export function invitationMailNotFailedError(): AppError {
+  return new AppError('Invitation email is not in a failed state', {
+    statusCode: 409,
+    code: INVITATION_MAIL_NOT_FAILED,
+    publicDetail: 'Only an invitation with a failed email delivery can be resent.',
+  });
+}

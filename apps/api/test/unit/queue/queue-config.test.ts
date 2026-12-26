@@ -10,14 +10,21 @@ import {
 } from '../../../src/shared/queue/queue-config.js';
 
 describe('queue configuration', () => {
-  it('declares the three documented queues and domain.action job names', () => {
-    expect(Object.values(QUEUE_NAMES)).toEqual(['imports', 'exports', 'maintenance']);
+  it('declares the four documented queues and domain.action job names', () => {
+    expect(Object.values(QUEUE_NAMES)).toEqual([
+      'imports',
+      'exports',
+      'maintenance',
+      'invitations',
+    ]);
+
     expect(JOB_NAMES.importProcess).toBe('import.process');
     expect(JOB_NAMES.exportGenerate).toBe('export.generate');
     expect(JOB_NAMES.exportPurge).toBe('export.purge');
     expect(JOB_NAMES.sessionCleanup).toBe('session.cleanup');
     expect(JOB_NAMES.passwordResetCleanup).toBe('password-reset.cleanup');
     expect(JOB_NAMES.importFilePurge).toBe('import-file.purge');
+    expect(JOB_NAMES.invitationMailDispatch).toBe('invitation-mail.dispatch');
   });
 
   it('uses three attempts with the documented 5 s / 30 s / 2 min backoff', () => {

@@ -30,6 +30,7 @@ export function getQueue(name: QueueName): Queue {
 export const getImportsQueue = (): Queue => getQueue(QUEUE_NAMES.imports);
 export const getExportsQueue = (): Queue => getQueue(QUEUE_NAMES.exports);
 export const getMaintenanceQueue = (): Queue => getQueue(QUEUE_NAMES.maintenance);
+export const getInvitationsQueue = (): Queue => getQueue(QUEUE_NAMES.invitations);
 
 export async function closeQueues(): Promise<void> {
   const queues = Object.values(registry);

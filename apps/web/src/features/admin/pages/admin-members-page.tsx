@@ -14,6 +14,7 @@ import {
   useRemoveMemberMutation,
   useRevokeInvitationMutation,
   useUpdateMemberMutation,
+  useResendInvitationMutation,
 } from '@/features/organizations/hooks/use-organizations';
 import type {
   InvitationCreatePayload,
@@ -48,12 +49,14 @@ export function AdminMembersPage() {
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
 
   const membersQuery = useMembersQuery(organizationId, organizationId.length > 0);
   const invitationsQuery = useInvitationsQuery(organizationId, organizationId.length > 0);
   const updateMutation = useUpdateMemberMutation(organizationId);
   const removeMutation = useRemoveMemberMutation(organizationId);
   const createInvitationMutation = useCreateInvitationMutation(organizationId);
+  const resendInvitationMutation = useResendInvitationMutation(organizationId);
   const revokeInvitationMutation = useRevokeInvitationMutation(organizationId);
 
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data]);
@@ -120,11 +123,15 @@ export function AdminMembersPage() {
     setCreateError(null);
     createInvitationMutation.mutate(payload, {
       onSuccess: () => {
-        notifySuccess(`L’invitation a été envoyée à ${payload.email}.`);
+        notifySuccess(
+          `L’invitation pour ${payload.email} a été créée et mise en file d’envoi.`,
+        );
         setInviteOpen(false);
       },
       onError: (error) => {
-        setCreateError(getAdminErrorMessage(error, 'L’invitation n’a pas pu être envoyée.'));
+        setCreateError(
+          getAdminErrorMessage(error, 'L’invitation n’a pas pu être créée.'),
+        );
       },
     });
   }
@@ -142,6 +149,23 @@ export function AdminMembersPage() {
       },
       onError: (error) => {
         setRevokeError(getAdminErrorMessage(error, 'L’invitation n’a pas pu être révoquée.'));
+      },
+    });
+  }
+
+  function handleResendInvitation(invitation: InvitationView): void {
+    setResendError(null);
+
+    resendInvitationMutation.mutate(invitation.id, {
+      onSuccess: () => {
+        notifySuccess(
+          `Le renvoi de l’invitation à ${invitation.email} a été mis en file d’envoi.`,
+        );
+      },
+      onError: (error) => {
+        setResendError(
+          getAdminErrorMessage(error, 'Le renvoi de l’invitation a échoué.'),
+        );
       },
     });
   }
@@ -266,7 +290,7 @@ export function AdminMembersPage() {
           <Card>
             <CardHeader
               title="Invitations"
-              description="Les invitations en attente expirent automatiquement. Aucun renvoi explicite n’est exposé par le backend : révoquez puis créez une nouvelle invitation si nécessaire."
+              description="Consultez les invitations, suivez leur livraison par email, renvoyez celles dont l'envoi a échoué et révoquez les invitations en attente."
               action={
                 <Button
                   size="sm"
@@ -308,14 +332,28 @@ export function AdminMembersPage() {
                 />
               </div>
             ) : (
-              <InvitationsTable
-                invitations={invitations}
-                isRevoking={revokeInvitationMutation.isPending}
-                onRevoke={(invitation) => {
-                  setRevokeError(null);
-                  setRevokeTarget(invitation);
-                }}
-              />
+              <>
+                {resendError !== null && (
+                  <div className="px-5 pb-4">
+                    <ErrorState
+                      title="Échec du renvoi"
+                      message={resendError}
+                    />
+                  </div>
+                )}
+
+                <InvitationsTable
+                  invitations={invitations}
+                  isRevoking={revokeInvitationMutation.isPending}
+                  isResending={resendInvitationMutation.isPending}
+                  canResend={actorRole === 'OWNER' || actorRole === 'ADMIN'}
+                  onResend={handleResendInvitation}
+                  onRevoke={(invitation) => {
+                    setRevokeError(null);
+                    setRevokeTarget(invitation);
+                  }}
+                />
+              </>
             )}
           </Card>
         )}

@@ -1,18 +1,26 @@
-import { Prisma, type Invitation, type Role } from '@prisma/client';
+import { Prisma, type Invitation, type Role, type InvitationMailOutboxStatus } from '@prisma/client';
 import { invitationAlreadyPendingError } from '../organizations.errors.js';
 import type { DatabaseClient } from './database.js';
 
 export interface InvitationWithInviter extends Invitation {
   invitedByUser: { id: string; displayName: string };
+  mailOutbox: { status: InvitationMailOutboxStatus } | null;
 }
 
 export class InvitationRepository {
-  constructor(private readonly client: Prisma.TransactionClient) {}
+  constructor(private readonly client: Prisma.TransactionClient) { }
 
   list(organizationId: string): Promise<InvitationWithInviter[]> {
     return this.client.invitation.findMany({
       where: { organizationId },
-      include: { invitedByUser: { select: { id: true, displayName: true } } },
+      include: {
+        invitedByUser: {
+          select: { id: true, displayName: true },
+        },
+        mailOutbox: {
+          select: { status: true },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -130,6 +138,48 @@ export class InvitationRepository {
     const result = await tx.invitation.updateMany({
       where: { id: invitationId, organizationId, status: 'PENDING' },
       data: { status: 'EXPIRED' },
+    });
+
+    return result.count;
+  }
+
+  async createMailOutbox(
+    input: {
+      invitationId: string;
+      tokenCiphertext: string;
+      tokenIv: string;
+      tokenAuthTag: string;
+    },
+    tx: DatabaseClient = this.client,
+  ) {
+    return tx.invitationMailOutbox.create({
+      data: input,
+    });
+  }
+
+  async retryFailedMail(
+    organizationId: string,
+    invitationId: string,
+    availableAt: Date,
+    tx: DatabaseClient = this.client,
+  ): Promise<number> {
+    const result = await tx.invitationMailOutbox.updateMany({
+      where: {
+        invitationId,
+        status: 'FAILED',
+        invitation: {
+          organizationId,
+          status: 'PENDING',
+          expiresAt: { gt: availableAt },
+        },
+      },
+      data: {
+        status: 'PENDING',
+        attempts: 0,
+        availableAt,
+        sentAt: null,
+        lastErrorCode: null,
+      },
     });
 
     return result.count;

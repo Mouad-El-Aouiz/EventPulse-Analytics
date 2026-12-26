@@ -13,6 +13,7 @@ export interface OrganizationInvitationMail {
   role: Role;
   invitationToken: string;
   expiresAt: Date;
+  idempotencyKey: string;
 }
 
 export interface MailPort {

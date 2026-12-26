@@ -11,6 +11,7 @@ const INVITATION_TOKEN_PEPPER = 'production-invitation-pepper-at-least-32-chars'
 const API_KEY_PEPPER = 'production-api-key-pepper-at-least-32-chars';
 const CORS_ALLOWED_ORIGINS = 'https://app.eventpulse.example';
 const REDIS_URL = 'redis://localhost:6379';
+const PRODUCTION_MAIL_ENCRYPTION_KEY = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=';
 
 const productionAuthEnv = {
   DATABASE_RUNTIME_URL,
@@ -21,6 +22,7 @@ const productionAuthEnv = {
   API_KEY_PEPPER,
   CORS_ALLOWED_ORIGINS,
   REDIS_URL,
+  MAIL_ENCRYPTION_KEY: PRODUCTION_MAIL_ENCRYPTION_KEY,
 };
 
 const defaultAuthConfig = {
@@ -51,6 +53,8 @@ const defaultAuthConfig = {
   AUTH_RATE_LIMIT_FAIL_CLOSED: true,
   INVITATION_ACCEPT_MAX_ATTEMPTS: 20,
   INVITATION_ACCEPT_WINDOW_SECONDS: 900,
+  MAIL_ENCRYPTION_KEY:
+    'BYfQOHPuI6FBEn6ITMFmHoWQqXoDcA4Y05gH382bXWA=',
 } as const;
 
 const defaultRuntimeConfig = {
@@ -59,6 +63,7 @@ const defaultRuntimeConfig = {
   WORKER_IMPORTS_CONCURRENCY: 2,
   WORKER_EXPORTS_CONCURRENCY: 2,
   WORKER_MAINTENANCE_CONCURRENCY: 1,
+  WORKER_INVITATIONS_CONCURRENCY: 1,
   STORAGE_ROOT: '.storage',
   IMPORT_MAX_FILE_BYTES: 10_485_760,
   IMPORT_MAX_ROWS: 50_000,
@@ -97,6 +102,8 @@ describe('parseEnv', () => {
       CORS_ALLOWED_ORIGINS,
       REDIS_URL,
       AUTH_COOKIE_SECURE: true,
+      MAIL_ENCRYPTION_KEY:
+        'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=',
     });
   });
 
@@ -131,6 +138,7 @@ describe('parseEnv', () => {
       ...defaultAuthConfig,
       ...defaultRuntimeConfig,
       AUTH_COOKIE_SECURE: false,
+      MAIL_ENCRYPTION_KEY: 'BYfQOHPuI6FBEn6ITMFmHoWQqXoDcA4Y05gH382bXWA=',
     });
   });
 
@@ -322,5 +330,38 @@ describe('parseEnv', () => {
         AUTH_LOCKOUT_MAX_SECONDS: '60',
       }),
     ).toThrow(/AUTH_LOCKOUT_MAX_SECONDS/);
+  });
+
+  it('accepts a complete Resend configuration', () => {
+    const env = parseEnv({
+      DATABASE_URL,
+      RESEND_API_KEY: 're_test_key',
+      MAIL_FROM: 'EventPulse <invitations@example.com>',
+      WEB_APP_URL: 'http://localhost:5173',
+    });
+
+    expect(env.RESEND_API_KEY).toBe('re_test_key');
+    expect(env.MAIL_FROM).toBe('EventPulse <invitations@example.com>');
+    expect(env.WEB_APP_URL).toBe('http://localhost:5173');
+  });
+
+  it('rejects an incomplete Resend configuration', () => {
+    expect(() =>
+      parseEnv({
+        DATABASE_URL,
+        RESEND_API_KEY: 're_test_key',
+      }),
+    ).toThrow(/MAIL_FROM|WEB_APP_URL/);
+  });
+
+  it('rejects a WEB_APP_URL containing a path', () => {
+    expect(() =>
+      parseEnv({
+        DATABASE_URL,
+        RESEND_API_KEY: 're_test_key',
+        MAIL_FROM: 'invitations@example.com',
+        WEB_APP_URL: 'https://example.com/app',
+      }),
+    ).toThrow(/WEB_APP_URL/);
   });
 });

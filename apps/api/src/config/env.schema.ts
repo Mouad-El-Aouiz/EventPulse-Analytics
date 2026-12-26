@@ -1,3 +1,4 @@
+
 import { z } from 'zod';
 
 const POSTGRES_PROTOCOLS = new Set(['postgres:', 'postgresql:']);
@@ -12,6 +13,7 @@ const DEVELOPMENT_REFRESH_PEPPER = 'development-only-refresh-pepper-change-befor
 const DEVELOPMENT_RESET_PEPPER = 'development-only-reset-pepper-change-before-production';
 const DEVELOPMENT_INVITATION_PEPPER = 'development-only-invitation-pepper-change-before-production';
 const DEVELOPMENT_API_KEY_PEPPER = 'development-only-api-key-pepper-change-before-production';
+const DEVELOPMENT_MAIL_ENCRYPTION_KEY = 'BYfQOHPuI6FBEn6ITMFmHoWQqXoDcA4Y05gH382bXWA=';
 const DEVELOPMENT_CORS_ORIGINS = 'http://localhost:5173';
 
 function isUrlWithProtocols(value: string, protocols: ReadonlySet<string>): boolean {
@@ -80,12 +82,14 @@ export const envSchema = z
     LOG_LEVEL: z
       .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'])
       .default('info'),
+
     DATABASE_URL: z
       .string()
       .url()
       .refine((value) => isUrlWithProtocols(value, POSTGRES_PROTOCOLS), {
         message: 'Must be a PostgreSQL connection URL.',
       }),
+
     DATABASE_RUNTIME_URL: z
       .string()
       .url()
@@ -93,6 +97,7 @@ export const envSchema = z
         message: 'Must be a PostgreSQL connection URL.',
       })
       .optional(),
+
     DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(MAX_DATABASE_POOL_SIZE).default(10),
 
     JWT_ACCESS_SECRET: secretSchema,
@@ -105,18 +110,21 @@ export const envSchema = z
     PASSWORD_RESET_TOKEN_PEPPER: secretSchema,
     INVITATION_TOKEN_PEPPER: secretSchema,
     API_KEY_PEPPER: secretSchema,
+
     REFRESH_SLIDING_TTL_SECONDS: z.coerce
       .number()
       .int()
       .min(60)
       .max(30 * 24 * 60 * 60)
       .default(7 * 24 * 60 * 60),
+
     SESSION_ABSOLUTE_TTL_SECONDS: z.coerce
       .number()
       .int()
       .min(60)
       .max(365 * 24 * 60 * 60)
       .default(30 * 24 * 60 * 60),
+
     PASSWORD_RESET_TTL_SECONDS: z.coerce
       .number()
       .int()
@@ -125,12 +133,14 @@ export const envSchema = z
       .default(1800),
 
     AUTH_COOKIE_SECURE: booleanFromEnv.optional(),
+
     AUTH_COOKIE_DOMAIN: z
       .string()
       .min(1)
       .max(253)
       .refine(isValidCookieDomain, { message: 'Must be a valid cookie domain.' })
       .optional(),
+
     CORS_ALLOWED_ORIGINS: z.string().optional(),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 
@@ -141,31 +151,46 @@ export const envSchema = z
         message: 'Must be a Redis connection URL.',
       })
       .optional(),
+
     REDIS_KEY_PREFIX: z.string().min(1).max(64).default('eventpulse'),
 
     // --- Phase 4C: queues, worker, storage, imports, analytics -------------
+
     // BullMQ uses a prefix distinct from the rate-limit keys so that a queue
     // flush can never erase authentication throttling state (and vice versa).
     QUEUE_PREFIX: z.string().min(1).max(64).default('eventpulse:jobs'),
-    WORKER_ROLE: z.enum(['imports', 'exports', 'maintenance', 'all']).default('all'),
+    WORKER_ROLE: z
+      .enum(['imports', 'exports', 'maintenance', 'invitations', 'all'])
+      .default('all'),
     WORKER_IMPORTS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
     WORKER_EXPORTS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
     WORKER_MAINTENANCE_CONCURRENCY: z.coerce.number().int().min(1).max(5).default(1),
+    WORKER_INVITATIONS_CONCURRENCY: z.coerce.number().int().min(1).max(5).default(1),
     STORAGE_ROOT: z.string().min(1).max(512).default('.storage'),
+
     IMPORT_MAX_FILE_BYTES: z.coerce
       .number()
       .int()
       .min(1024)
       .max(50 * 1024 * 1024)
       .default(10 * 1024 * 1024),
+
     IMPORT_MAX_ROWS: z.coerce.number().int().min(1).max(200_000).default(50_000),
     IMPORT_SCHEMA_VERSION: z.string().min(1).max(16).default('1'),
-    // Open decision (Phase 1): import file retention is not defined. The purge
-    // job stays disabled until an operator explicitly sets this value.
+
+    // Import file retention is not defined. The purge job stays disabled
+    // until an operator explicitly sets this value.
     IMPORT_FILE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional(),
+
     EXPORT_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
     MAINTENANCE_SESSION_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
-    MAINTENANCE_PASSWORD_RESET_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(7),
+    MAINTENANCE_PASSWORD_RESET_RETENTION_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .default(7),
+
     ANALYTICS_MAX_COMPARE_EVENTS: z.coerce.number().int().min(2).max(50).default(10),
 
     AUTH_LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(10),
@@ -174,17 +199,43 @@ export const envSchema = z
     AUTH_FORGOT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
     AUTH_REFRESH_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(1000).default(60),
     AUTH_REFRESH_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+
     INVITATION_ACCEPT_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(20),
     INVITATION_ACCEPT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+
     AUTH_LOCKOUT_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
     AUTH_LOCKOUT_BASE_SECONDS: z.coerce.number().int().min(1).max(86_400).default(60),
+
     AUTH_LOCKOUT_MAX_SECONDS: z.coerce
       .number()
       .int()
       .min(1)
       .max(7 * 24 * 60 * 60)
       .default(86_400),
+
     AUTH_RATE_LIMIT_FAIL_CLOSED: booleanFromEnv.default(true),
+
+    // Invitation token encryption.
+    // Optional outside production: a development-only key is supplied below.
+    MAIL_ENCRYPTION_KEY: z
+      .string()
+      .regex(
+        /^[A-Za-z0-9+/]{43}=$/,
+        'MAIL_ENCRYPTION_KEY must be a base64-encoded 32-byte key',
+      )
+      .optional(),
+
+    // Resend email provider configuration.
+    RESEND_API_KEY: z.string().min(1).optional(),
+    MAIL_FROM: z.string().min(1).optional(),
+
+    WEB_APP_URL: z
+      .string()
+      .url()
+      .refine(isHttpOrigin, {
+        message: 'Must be an HTTP or HTTPS origin without a path.',
+      })
+      .optional(),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production' && value.DATABASE_RUNTIME_URL === undefined) {
@@ -259,6 +310,72 @@ export const envSchema = z
           message: 'Must be true in production; auth rate limiting cannot fail open.',
         });
       }
+
+      if (value.MAIL_ENCRYPTION_KEY === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_ENCRYPTION_KEY'],
+          message: 'Must be set in production.',
+        });
+      }
+
+      if (value.MAIL_ENCRYPTION_KEY === DEVELOPMENT_MAIL_ENCRYPTION_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_ENCRYPTION_KEY'],
+          message: 'The development-only encryption key must not be used in production.',
+        });
+      }
+    }
+
+    if (value.MAIL_ENCRYPTION_KEY !== undefined) {
+      const mailEncryptionKey = Buffer.from(value.MAIL_ENCRYPTION_KEY, 'base64');
+
+      if (mailEncryptionKey.length !== 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['MAIL_ENCRYPTION_KEY'],
+          message: 'MAIL_ENCRYPTION_KEY must decode to exactly 32 bytes',
+        });
+      }
+    }
+
+    const mailConfig = [
+      value.RESEND_API_KEY,
+      value.MAIL_FROM,
+      value.WEB_APP_URL,
+    ];
+
+    const configuredMailFields = mailConfig.filter(
+      (field) => field !== undefined,
+    ).length;
+
+    if (configuredMailFields > 0 && configuredMailFields < 3) {
+      for (const [name, field] of [
+        ['RESEND_API_KEY', value.RESEND_API_KEY],
+        ['MAIL_FROM', value.MAIL_FROM],
+        ['WEB_APP_URL', value.WEB_APP_URL],
+      ] as const) {
+        if (field === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'Must be set when Resend mail configuration is enabled.',
+          });
+        }
+      }
+    }
+
+    if (
+      value.NODE_ENV === 'production' &&
+      value.WEB_APP_URL !== undefined &&
+      new URL(value.WEB_APP_URL).protocol !== 'https:'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEB_APP_URL'],
+        message: 'Must use HTTPS in production.',
+      });
     }
 
     if (value.CORS_ALLOWED_ORIGINS !== undefined) {
@@ -314,9 +431,13 @@ export const envSchema = z
       ...value,
       JWT_ACCESS_SECRET: value.JWT_ACCESS_SECRET ?? DEVELOPMENT_JWT_SECRET,
       REFRESH_TOKEN_PEPPER: value.REFRESH_TOKEN_PEPPER ?? DEVELOPMENT_REFRESH_PEPPER,
-      PASSWORD_RESET_TOKEN_PEPPER: value.PASSWORD_RESET_TOKEN_PEPPER ?? DEVELOPMENT_RESET_PEPPER,
-      INVITATION_TOKEN_PEPPER: value.INVITATION_TOKEN_PEPPER ?? DEVELOPMENT_INVITATION_PEPPER,
+      PASSWORD_RESET_TOKEN_PEPPER:
+        value.PASSWORD_RESET_TOKEN_PEPPER ?? DEVELOPMENT_RESET_PEPPER,
+      INVITATION_TOKEN_PEPPER:
+        value.INVITATION_TOKEN_PEPPER ?? DEVELOPMENT_INVITATION_PEPPER,
       API_KEY_PEPPER: value.API_KEY_PEPPER ?? DEVELOPMENT_API_KEY_PEPPER,
+      MAIL_ENCRYPTION_KEY:
+        value.MAIL_ENCRYPTION_KEY ?? DEVELOPMENT_MAIL_ENCRYPTION_KEY,
       CORS_ALLOWED_ORIGINS: value.CORS_ALLOWED_ORIGINS ?? DEVELOPMENT_CORS_ORIGINS,
       AUTH_COOKIE_SECURE: value.AUTH_COOKIE_SECURE ?? nodeEnv === 'production',
     };

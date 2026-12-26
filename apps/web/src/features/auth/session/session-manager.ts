@@ -5,6 +5,7 @@ import { useSessionStore } from '@/stores/session.store';
 import type { AuthResponse, LoginCredentials, MeResponse } from '../auth.types';
 import { getSessionErrorMessage } from '../utils/auth-errors';
 import { authGateway, type AuthGateway } from './auth.gateway';
+import type { AcceptInvitationPayload } from '../api/auth.api';
 
 export interface SessionStateReader {
   getState(): SessionState;
@@ -27,6 +28,7 @@ export interface SessionManager {
   logout: () => Promise<void>;
   switchOrganization: (organizationId: string) => Promise<void>;
   handleSessionExpired: () => void;
+  acceptInvitation: (payload: AcceptInvitationPayload) => Promise<void>;
 }
 
 function isAuthenticationFailure(error: unknown): boolean {
@@ -172,6 +174,46 @@ export function createSessionManager({
     store.getState().markUnauthenticated();
   }
 
+
+
+  async function acceptInvitation(payload: AcceptInvitationPayload): Promise<void> {
+    const previousAccessToken = gateway.getAccessToken();
+
+    gateway.setAccessToken(null);
+
+    let response: AuthResponse;
+
+    try {
+      response = await gateway.acceptInvitation(payload);
+    } catch (error) {
+      gateway.setAccessToken(previousAccessToken);
+      throw error;
+    }
+
+    gateway.setAccessToken(response.accessToken);
+
+    // L'invitation est désormais acceptée côté serveur.
+    // On ne doit plus restaurer l'ancienne identité en cas d'échec.
+    queryCache.clear();
+    store.getState().markLoading();
+
+    try {
+      const session = await gateway.fetchMe();
+      store.getState().markAuthenticated(session);
+    } catch {
+      // Le compte existe et l'invitation est consommée.
+      // On conserve la nouvelle session pour permettre une nouvelle initialisation.
+      store.getState().markError(
+        'Votre invitation a été acceptée, mais le chargement de votre profil a échoué. Vous pouvez réessayer ou vous connecter.',
+      );
+
+      throw new Error(
+        'INVITATION_ACCEPTED_SESSION_UNAVAILABLE',
+      );
+    }
+  }
+
+
   return {
     initialize,
     retryInitialization,
@@ -179,6 +221,7 @@ export function createSessionManager({
     logout,
     switchOrganization,
     handleSessionExpired,
+    acceptInvitation,
   };
 }
 

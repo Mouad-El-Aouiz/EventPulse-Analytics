@@ -57,7 +57,7 @@ export interface OrganizationsControllerOptions {
 }
 
 export class OrganizationsController {
-  constructor(private readonly options: OrganizationsControllerOptions) {}
+  constructor(private readonly options: OrganizationsControllerOptions) { }
 
   readonly listOrganizations: RequestHandler = async (req, res) => {
     const memberships = await this.options.organizations.listForUser(requireAuth(req).userId);
@@ -123,6 +123,18 @@ export class OrganizationsController {
     await this.options.invitations.revoke(requireActor(req), invitationId, requestMetadata(req));
 
     res.status(204).send();
+  };
+
+  readonly resendInvitation: RequestHandler = async (req, res) => {
+    const { invitationId } = req.params as InvitationParams;
+
+    const invitation = await this.options.invitations.resend(
+      requireActor(req),
+      invitationId,
+      requestMetadata(req),
+    );
+
+    res.status(200).json(singleResponse(invitation));
   };
 
   readonly acceptInvitation: RequestHandler = async (req, res) => {

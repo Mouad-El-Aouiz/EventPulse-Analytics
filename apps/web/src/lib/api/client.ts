@@ -46,7 +46,11 @@ export interface ApiClientOptions {
 }
 
 const REFRESH_PATH = '/auth/refresh';
-const NO_REFRESH_PATHS = new Set<string>(['/auth/login', REFRESH_PATH]);
+const NO_REFRESH_PATHS = new Set<string>([
+  '/auth/login',
+  '/invitations/accept-token',
+  REFRESH_PATH,
+]);
 const REQUEST_ID_HEADER = 'X-Request-Id';
 
 function isRecord(value: unknown): value is Record<string, unknown> {

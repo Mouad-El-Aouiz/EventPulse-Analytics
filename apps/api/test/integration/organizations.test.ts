@@ -22,8 +22,8 @@ import { InvitationService } from '../../src/modules/organizations/services/invi
 import { MembershipService } from '../../src/modules/organizations/services/membership.service.js';
 import { OrganizationService } from '../../src/modules/organizations/services/organization.service.js';
 import { hashTokenWithPepper } from '../../src/shared/crypto/token-hash.js';
-import type { MailPort, OrganizationInvitationMail } from '../../src/shared/ports/mail.port.js';
 import type { MembershipSessionGuard } from '../../src/shared/contracts/membership-session-guard.js';
+import { decryptMailToken } from '../../src/shared/crypto/mail-token-encryption.js';
 import type { ActorContext, AuthContext } from '../../src/shared/types/actor-context.js';
 import { createTestClient } from './helpers/database.js';
 import {
@@ -37,6 +37,7 @@ import {
 } from './helpers/factories.js';
 
 const INVITATION_PEPPER = 'integration-invitation-pepper-at-least-32';
+const MAIL_ENCRYPTION_KEY = Buffer.alloc(32, 7);
 const API_KEY_PEPPER = 'integration-api-key-pepper-at-least-32';
 const REFRESH_PEPPER = 'integration-refresh-pepper-at-least-32';
 const JWT_SECRET = 'integration-jwt-secret-at-least-32-characters';
@@ -48,24 +49,6 @@ const logger = {
   warn: () => undefined,
 } as unknown as Logger;
 
-class RecordingMail implements MailPort {
-  readonly invitations: OrganizationInvitationMail[] = [];
-  failNext = false;
-
-  async assertAvailable(): Promise<void> {}
-
-  async sendPasswordReset(): Promise<void> {}
-
-  async sendOrganizationInvitation(input: OrganizationInvitationMail): Promise<void> {
-    if (this.failNext) {
-      this.failNext = false;
-      throw new Error(`smtp unavailable while sending ${input.invitationToken}`);
-    }
-
-    this.invitations.push(input);
-  }
-}
-
 let harness: ReturnType<typeof createHarness>;
 
 interface HarnessOptions {
@@ -75,7 +58,6 @@ interface HarnessOptions {
 }
 
 function createHarness(options: HarnessOptions = {}) {
-  const mail = new RecordingMail();
   const audit = new PrismaAuditWriter(client);
   const facade = new PrismaOrganizationsFacade(client);
   const unitOfWork = new PrismaOrganizationsUnitOfWork(client);
@@ -115,7 +97,6 @@ function createHarness(options: HarnessOptions = {}) {
   });
 
   return {
-    mail,
     tokens,
     organizations: new OrganizationService({
       organizations: organizationsRepository,
@@ -142,7 +123,7 @@ function createHarness(options: HarnessOptions = {}) {
       unitOfWork,
       auth,
       invitationAccounts,
-      mail,
+      mailEncryptionKey: MAIL_ENCRYPTION_KEY,
       audit,
       clock,
       logger,
@@ -160,6 +141,22 @@ function createHarness(options: HarnessOptions = {}) {
       keyPepper: API_KEY_PEPPER,
     }),
   };
+}
+
+async function readInvitationToken(invitationId: string): Promise<string> {
+  const outbox = await client.invitationMailOutbox.findUniqueOrThrow({
+    where: { invitationId },
+  });
+
+  return decryptMailToken(
+    {
+      ciphertext: outbox.tokenCiphertext,
+      iv: outbox.tokenIv,
+      authTag: outbox.tokenAuthTag,
+    },
+    MAIL_ENCRYPTION_KEY,
+    invitationId,
+  );
 }
 
 function actorFor(tenant: Tenant, role: ActorContext['role'] = 'OWNER'): ActorContext {
@@ -277,7 +274,7 @@ class GatedMembershipSessionGuard implements MembershipSessionGuard {
       beforeLock?: () => Promise<void>;
       afterLock?: () => Promise<void>;
     },
-  ) {}
+  ) { }
 
   async lockActiveMembership(
     userId: string,
@@ -327,22 +324,22 @@ async function runOrderedRace<T>(
     operationOrganizations: new GatedOrganizationRepository(
       order === 'operation-first'
         ? {
-            afterLock: async () => {
-              operationLocked.resolve();
-              await release.promise;
-            },
-          }
+          afterLock: async () => {
+            operationLocked.resolve();
+            await release.promise;
+          },
+        }
         : { beforeLock: () => operationAttempting.resolve() },
     ),
     demotionOrganizations: new GatedOrganizationRepository(
       order === 'operation-first'
         ? { beforeLock: () => demotionAttempting.resolve() }
         : {
-            afterLock: async () => {
-              demotionLocked.resolve();
-              await release.promise;
-            },
+          afterLock: async () => {
+            demotionLocked.resolve();
+            await release.promise;
           },
+        },
     ),
   });
 
@@ -830,14 +827,27 @@ describe('organizations integration', () => {
       METADATA,
     );
 
-    const delivered = harness.mail.invitations.at(-1);
-    const stored = await client.invitation.findUniqueOrThrow({ where: { id: created.id } });
+    const stored = await client.invitation.findUniqueOrThrow({
+      where: { id: created.id },
+    });
 
-    expect(delivered?.to).toBe(invitee.email);
+    const outbox = await client.invitationMailOutbox.findUniqueOrThrow({
+      where: { invitationId: created.id },
+    });
+
+    const invitationToken = await readInvitationToken(created.id);
+
+    expect(stored.email).toBe(invitee.email);
+    expect(stored.status).toBe('PENDING');
+
+    expect(outbox.status).toBe('PENDING');
+    expect(outbox.tokenCiphertext).not.toContain(invitationToken);
+
     expect(stored.tokenHash).toBe(
-      hashTokenWithPepper(delivered!.invitationToken, INVITATION_PEPPER),
+      hashTokenWithPepper(invitationToken, INVITATION_PEPPER),
     );
-    expect(stored.tokenHash).not.toBe(delivered?.invitationToken);
+
+    expect(stored.tokenHash).not.toBe(invitationToken);
     expect(stored.expiresAt.getTime() - stored.createdAt.getTime()).toBeGreaterThanOrEqual(
       7 * 24 * 60 * 60 * 1000 - 1_000,
     );
@@ -846,14 +856,14 @@ describe('organizations integration', () => {
     await expect(
       harness.invitations.accept(
         authFor(wrongUser, tenant.organization.id),
-        delivered!.invitationToken,
+        invitationToken,
         METADATA,
       ),
     ).rejects.toMatchObject({ statusCode: 403, code: 'INVITATION_EMAIL_MISMATCH' });
 
     const accepted = await harness.invitations.accept(
       authFor(invitee, tenant.organization.id),
-      delivered!.invitationToken,
+      invitationToken,
       METADATA,
     );
 
@@ -872,7 +882,7 @@ describe('organizations integration', () => {
     await expect(
       harness.invitations.accept(
         authFor(invitee, tenant.organization.id),
-        delivered!.invitationToken,
+        invitationToken,
         METADATA,
       ),
     ).rejects.toMatchObject({ statusCode: 400, code: 'INVITATION_INVALID' });
@@ -934,7 +944,7 @@ describe('organizations integration', () => {
       { email: expiredUser.email, role: 'VIEWER' },
       METADATA,
     );
-    const expiredToken = harness.mail.invitations.at(-1)!.invitationToken;
+    const expiredToken = await readInvitationToken(expired.id);
     await client.invitation.update({
       where: { id: expired.id },
       data: { expiresAt: new Date(now.getTime() - 60_000) },
@@ -957,7 +967,7 @@ describe('organizations integration', () => {
       { email: revokedUser.email, role: 'VIEWER' },
       METADATA,
     );
-    const revokedToken = harness.mail.invitations.at(-1)!.invitationToken;
+    const revokedToken = await readInvitationToken(revoked.id);
     await harness.invitations.revoke(actorFor(tenant), revoked.id, METADATA);
 
     await expect(
@@ -1511,22 +1521,44 @@ describe('organizations integration', () => {
     ).resolves.toMatchObject({ status: 'PENDING' });
   });
 
-  it('revokes an invitation whose delivery fails and never leaves it pending', async () => {
+  it('persists a pending invitation and encrypted outbox entry without sending email', async () => {
     const tenant = await createTenant(client);
-    const email = uniqueEmail('undeliverable');
-    harness.mail.failNext = true;
+    const email = uniqueEmail('outbox');
 
-    await expect(
-      harness.invitations.create(actorFor(tenant), { email, role: 'ANALYST' }, METADATA),
-    ).rejects.toMatchObject({ statusCode: 503, code: 'INVITATION_DELIVERY_FAILED' });
+    const created = await harness.invitations.create(
+      actorFor(tenant),
+      { email, role: 'ANALYST' },
+      METADATA,
+    );
 
-    const invitations = await client.invitation.findMany({
-      where: { organizationId: tenant.organization.id, email },
+    const stored = await client.invitation.findUniqueOrThrow({
+      where: { id: created.id },
     });
 
-    expect(invitations).toHaveLength(1);
-    expect(invitations[0]).toMatchObject({ status: 'REVOKED' });
-    expect(invitations[0]?.revokedAt).not.toBeNull();
-    expect(await client.membership.count({ where: { user: { email } } })).toBe(0);
+    const outbox = await client.invitationMailOutbox.findUniqueOrThrow({
+      where: { invitationId: created.id },
+    });
+
+    const token = await readInvitationToken(created.id);
+
+    expect(stored).toMatchObject({
+      status: 'PENDING',
+      email,
+    });
+
+    expect(outbox).toMatchObject({
+      invitationId: created.id,
+      status: 'PENDING',
+      attempts: 0,
+    });
+
+    expect(stored.tokenHash).toBe(
+      hashTokenWithPepper(token, INVITATION_PEPPER),
+    );
+
+    expect(stored.tokenHash).not.toBe(token);
+    expect(outbox.tokenCiphertext).not.toContain(token);
   });
+
+
 });

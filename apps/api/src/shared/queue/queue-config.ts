@@ -4,6 +4,7 @@ export const QUEUE_NAMES = {
   imports: 'imports',
   exports: 'exports',
   maintenance: 'maintenance',
+  invitations: 'invitations',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -15,6 +16,8 @@ export const JOB_NAMES = {
   sessionCleanup: 'session.cleanup',
   passwordResetCleanup: 'password-reset.cleanup',
   importFilePurge: 'import-file.purge',
+  invitationMailDispatch: 'invitation-mail.dispatch',
+  invitationMailSend: 'invitation-mail.send',
 } as const;
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];
@@ -54,4 +57,8 @@ export const MAINTENANCE_SCHEDULES = {
   sessionCleanup: { every: 24 * 60 * 60_000 },
   passwordResetCleanup: { every: 24 * 60 * 60_000 },
   importFilePurge: { every: 24 * 60 * 60_000 },
+} as const;
+
+export const INVITATION_MAIL_SCHEDULE = {
+  every: 30_000,
 } as const;

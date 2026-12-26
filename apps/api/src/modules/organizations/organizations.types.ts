@@ -1,4 +1,9 @@
-import type { InvitationStatus, MembershipStatus, Role } from '@prisma/client';
+import type {
+  InvitationMailOutboxStatus,
+  InvitationStatus,
+  MembershipStatus,
+  Role,
+} from '@prisma/client';
 
 export interface RequestMetadata {
   ipAddress: string | null;
@@ -38,6 +43,7 @@ export interface InvitationView {
   acceptedAt: Date | null;
   revokedAt: Date | null;
   createdAt: Date;
+  mailStatus: InvitationMailOutboxStatus | null;
 }
 
 export interface ApiKeyView {

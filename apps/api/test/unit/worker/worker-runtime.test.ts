@@ -99,10 +99,13 @@ describe('queuesForRole', () => {
     expect(queuesForRole('imports')).toEqual([QUEUE_NAMES.imports]);
     expect(queuesForRole('exports')).toEqual([QUEUE_NAMES.exports]);
     expect(queuesForRole('maintenance')).toEqual([QUEUE_NAMES.maintenance]);
+    expect(queuesForRole('invitations')).toEqual([QUEUE_NAMES.invitations]);
+
     expect(queuesForRole('all')).toEqual([
       QUEUE_NAMES.imports,
       QUEUE_NAMES.exports,
       QUEUE_NAMES.maintenance,
+      QUEUE_NAMES.invitations,
     ]);
   });
 });
@@ -116,15 +119,19 @@ describe('createWorkerRuntime', () => {
     });
 
     expect(runtime.role).toBe('all');
-    expect(runtime.workers).toHaveLength(3);
+    expect(runtime.workers).toHaveLength(4);
+
     expect(workers.map((worker) => worker.name)).toEqual([
       QUEUE_NAMES.imports,
       QUEUE_NAMES.exports,
       QUEUE_NAMES.maintenance,
+      QUEUE_NAMES.invitations,
     ]);
+
     expect(workers[0]?.options.concurrency).toBe(env.WORKER_IMPORTS_CONCURRENCY);
     expect(workers[1]?.options.concurrency).toBe(env.WORKER_EXPORTS_CONCURRENCY);
     expect(workers[2]?.options.concurrency).toBe(env.WORKER_MAINTENANCE_CONCURRENCY);
+    expect(workers[3]?.options.concurrency).toBe(env.WORKER_INVITATIONS_CONCURRENCY);
     expect(workers[0]?.options.prefix).toBe(env.QUEUE_PREFIX);
   });
 
@@ -216,7 +223,7 @@ describe('createWorkerRuntime', () => {
       `Worker ${QUEUE_NAMES.exports} failed to become ready`,
     );
 
-    expect(workers).toHaveLength(3);
+    expect(workers).toHaveLength(4);
     expect(workers.every((worker) => worker.closed)).toBe(true);
   });
 
@@ -245,5 +252,21 @@ describe('createWorkerRuntime', () => {
         logger: fakeLogger(),
       }),
     ).rejects.toThrow('Worker role "unknown" does not declare any queue');
+  });
+
+  it('creates only the invitations worker for the invitations role', async () => {
+    const runtime = await startRuntime({
+      role: 'invitations',
+      resolveProcessor: () => undefined,
+      logger: fakeLogger(),
+    });
+
+    expect(runtime.role).toBe('invitations');
+    expect(runtime.workers).toHaveLength(1);
+    expect(workers).toHaveLength(1);
+    expect(workers[0]?.name).toBe(QUEUE_NAMES.invitations);
+    expect(workers[0]?.options.concurrency).toBe(
+      env.WORKER_INVITATIONS_CONCURRENCY,
+    );
   });
 });

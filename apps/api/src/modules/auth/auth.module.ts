@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 import type { AuditPort } from '../../shared/ports/audit.port.js';
 import type { Clock } from '../../shared/ports/clock.port.js';
 import type { MailPort } from '../../shared/ports/mail.port.js';
+import { ResendMailAdapter } from '../../shared/mail/resend-mail.js';
 import type { InvitationAccountGateway } from '../../shared/contracts/invitation-account-gateway.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
@@ -108,7 +109,14 @@ function buildInfrastructure(): AuthInfrastructure {
     absoluteTtlSeconds: env.SESSION_ABSOLUTE_TTL_SECONDS ?? 30 * 24 * 60 * 60,
   });
 
-  const mail = new NullMailPort(env.NODE_ENV !== 'production');
+  const mail: MailPort =
+    env.RESEND_API_KEY && env.MAIL_FROM && env.WEB_APP_URL
+      ? new ResendMailAdapter({
+        apiKey: env.RESEND_API_KEY,
+        from: env.MAIL_FROM,
+        webAppUrl: env.WEB_APP_URL,
+      })
+      : new NullMailPort(env.NODE_ENV !== 'production');
 
   const invitationAccounts = new AuthInvitationAccountGateway({
     users,

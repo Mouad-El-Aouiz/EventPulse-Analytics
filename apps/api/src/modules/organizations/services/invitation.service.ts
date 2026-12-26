@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Invitation, Role } from '@prisma/client';
+import type { Invitation, Role, InvitationMailOutboxStatus } from '@prisma/client';
 import type { Logger } from 'pino';
 import { sanitizedErrorFields } from '../../../errors/error-logging.js';
 import type {
@@ -9,20 +9,20 @@ import type {
 } from '../../../shared/contracts/invitation-account-gateway.js';
 import type { OrganizationsFacade } from '../../../shared/contracts/organizations-facade.js';
 import { hashTokenWithPepper } from '../../../shared/crypto/token-hash.js';
+import { encryptMailToken } from '../../../shared/crypto/mail-token-encryption.js';
 import { forbiddenError } from '../../../shared/http/authorization.js';
 import type { AuditEvent, AuditPort } from '../../../shared/ports/audit.port.js';
 import type { Clock } from '../../../shared/ports/clock.port.js';
-import type { MailPort } from '../../../shared/ports/mail.port.js';
 import type { ActorContext, AuthContext } from '../../../shared/types/actor-context.js';
 import type { AuthFacade } from '../../auth/auth.facade.js';
 import {
-  invitationDeliveryFailedError,
   invitationEmailMismatchError,
   invitationInvalidError,
   invitationNotFoundError,
   invitationNotPendingError,
   membershipAlreadyExistsError,
   organizationNotFoundError,
+  invitationMailNotFailedError,
 } from '../organizations.errors.js';
 import type {
   AcceptInvitationWithTokenInput,
@@ -36,14 +36,6 @@ import type { OrganizationRepository } from '../repositories/organization.reposi
 import type { PrismaOrganizationsUnitOfWork } from '../repositories/organizations-unit-of-work.js';
 
 const MAX_DISPLAY_NAME_LENGTH = 150;
-const UNDELIVERED_REVOCATION_ATTEMPTS = 3;
-const UNDELIVERED_REVOCATION_BACKOFF_MS = 25;
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
-}
 
 export interface InvitationServiceOptions {
   invitations: InvitationRepository;
@@ -53,12 +45,12 @@ export interface InvitationServiceOptions {
   unitOfWork: PrismaOrganizationsUnitOfWork;
   auth: AuthFacade;
   invitationAccounts: InvitationAccountGateway;
-  mail: MailPort;
   audit: AuditPort;
   clock: Clock;
   logger: Logger;
   tokenPepper: string;
   ttlSeconds: number;
+  mailEncryptionKey: Buffer;
 }
 
 type AcceptOutcome =
@@ -70,13 +62,13 @@ type AcceptOutcome =
 
 type TokenAcceptOutcome =
   | {
-      kind: 'accepted';
-      invitation: Invitation;
-      membershipId: string;
-      user: InvitationAccountUser;
-      session: IssuedInvitationSession;
-      accountCreated: boolean;
-    }
+    kind: 'accepted';
+    invitation: Invitation;
+    membershipId: string;
+    user: InvitationAccountUser;
+    session: IssuedInvitationSession;
+    accountCreated: boolean;
+  }
   | { kind: 'invalid' }
   | { kind: 'expired' }
   | { kind: 'already_member' }
@@ -110,13 +102,15 @@ function normalizeDisplayName(displayName: string | undefined, email: string): s
 }
 
 export class InvitationService {
-  constructor(private readonly options: InvitationServiceOptions) {}
+  constructor(private readonly options: InvitationServiceOptions) { }
 
   async list(actor: ActorContext): Promise<InvitationView[]> {
     const invitations = await this.options.invitations.list(actor.organizationId);
     const now = this.options.clock.now();
 
-    return invitations.map((invitation) => this.toView(invitation, now));
+    return invitations.map((invitation) =>
+      this.toView(invitation, now, invitation.mailOutbox?.status ?? null),
+    );
   }
 
   async create(
@@ -135,8 +129,6 @@ export class InvitationService {
     if (organization === null) {
       throw organizationNotFoundError();
     }
-
-    await this.options.mail.assertAvailable();
 
     const token = randomBytes(32).toString('base64url');
     const tokenHash = hashTokenWithPepper(token, this.options.tokenPepper);
@@ -181,7 +173,7 @@ export class InvitationService {
         throw membershipAlreadyExistsError();
       }
 
-      return this.options.invitations.create(
+      const createdInvitation = await this.options.invitations.create(
         {
           organizationId: actor.organizationId,
           email: input.email,
@@ -192,27 +184,25 @@ export class InvitationService {
         },
         tx,
       );
-    });
 
-    try {
-      await this.options.mail.sendOrganizationInvitation({
-        to: input.email,
-        organizationName: organization.name,
-        inviterName: inviter.displayName,
-        role: input.role,
-        invitationToken: token,
-        expiresAt,
-      });
-    } catch (error) {
-      this.options.logger.error(
-        { ...sanitizedErrorFields(error), invitationId: invitation.id },
-        'Invitation email delivery failed; revoking invitation',
+      const encryptedToken = encryptMailToken(
+        token,
+        this.options.mailEncryptionKey,
+        createdInvitation.id,
       );
 
-      await this.revokeUndeliveredInvitation(invitation);
+      await this.options.invitations.createMailOutbox(
+        {
+          invitationId: createdInvitation.id,
+          tokenCiphertext: encryptedToken.ciphertext,
+          tokenIv: encryptedToken.iv,
+          tokenAuthTag: encryptedToken.authTag,
+        },
+        tx,
+      );
 
-      throw invitationDeliveryFailedError(error);
-    }
+      return createdInvitation;
+    });
 
     await this.recordAudit({
       organizationId: actor.organizationId,
@@ -227,7 +217,7 @@ export class InvitationService {
       userAgent: metadata.userAgent,
     });
 
-    return this.toView(invitation, now);
+    return this.toView(invitation, now, 'PENDING');
   }
 
   async revoke(
@@ -288,6 +278,79 @@ export class InvitationService {
       ipAddress: metadata.ipAddress,
       userAgent: metadata.userAgent,
     });
+  }
+
+  async resend(
+    actor: ActorContext,
+    invitationId: string,
+    metadata: RequestMetadata,
+  ): Promise<InvitationView> {
+    const now = this.options.clock.now();
+
+    await this.options.unitOfWork.run(async (tx) => {
+      await this.options.organizations.lockById(actor.organizationId, tx);
+
+      const actorMembership = await this.options.memberships.findById(
+        actor.organizationId,
+        actor.membershipId,
+        tx,
+      );
+
+      if (
+        actorMembership === null ||
+        actorMembership.status !== 'ACTIVE' ||
+        (actorMembership.role !== 'OWNER' && actorMembership.role !== 'ADMIN')
+      ) {
+        throw forbiddenError();
+      }
+
+      const invitation = await this.options.invitations.findById(
+        actor.organizationId,
+        invitationId,
+        tx,
+      );
+
+      if (invitation === null) {
+        throw invitationNotFoundError();
+      }
+
+      const retried = await this.options.invitations.retryFailedMail(
+        actor.organizationId,
+        invitationId,
+        now,
+        tx,
+      );
+
+      if (retried === 0) {
+        throw invitationMailNotFailedError();
+      }
+    });
+
+    const invitations = await this.options.invitations.list(actor.organizationId);
+    const invitation = invitations.find((item) => item.id === invitationId);
+
+    if (invitation === undefined) {
+      throw invitationNotFoundError();
+    }
+
+    await this.recordAudit({
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      category: 'USERS_ROLES',
+      actionType: 'INVITATION_RESENT',
+      resourceType: 'invitation',
+      resourceId: invitationId,
+      result: 'SUCCESS',
+      metadata: { role: invitation.role },
+      ipAddress: metadata.ipAddress,
+      userAgent: metadata.userAgent,
+    });
+
+    return this.toView(
+      invitation,
+      this.options.clock.now(),
+      invitation.mailOutbox?.status ?? null,
+    );
   }
 
   /**
@@ -606,44 +669,11 @@ export class InvitationService {
     };
   }
 
-  private async revokeUndeliveredInvitation(invitation: Invitation): Promise<void> {
-    for (let attempt = 1; attempt <= UNDELIVERED_REVOCATION_ATTEMPTS; attempt += 1) {
-      try {
-        await this.options.invitations.markRevoked(
-          invitation.organizationId,
-          invitation.id,
-          this.options.clock.now(),
-        );
-
-        return;
-      } catch (error) {
-        const finalAttempt = attempt === UNDELIVERED_REVOCATION_ATTEMPTS;
-
-        this.options.logger.error(
-          {
-            ...sanitizedErrorFields(error),
-            event: 'INVITATION_REVOCATION_FAILED',
-            invitationId: invitation.id,
-            organizationId: invitation.organizationId,
-            attempt,
-            maxAttempts: UNDELIVERED_REVOCATION_ATTEMPTS,
-            requiresManualRevocation: finalAttempt,
-          },
-          finalAttempt
-            ? 'Undelivered invitation could not be revoked; manual revocation required'
-            : 'Failed to revoke undelivered invitation; retrying',
-        );
-
-        if (finalAttempt) {
-          return;
-        }
-
-        await delay(UNDELIVERED_REVOCATION_BACKOFF_MS * attempt);
-      }
-    }
-  }
-
-  private toView(invitation: Invitation, now: Date): InvitationView {
+  private toView(
+    invitation: Invitation,
+    now: Date,
+    mailStatus: InvitationMailOutboxStatus | null = null,
+  ): InvitationView {
     const status =
       invitation.status === 'PENDING' && invitation.expiresAt.getTime() <= now.getTime()
         ? 'EXPIRED'
@@ -654,6 +684,7 @@ export class InvitationService {
       email: invitation.email,
       role: invitation.role,
       status,
+      mailStatus,
       invitedByUserId: invitation.invitedByUserId,
       expiresAt: invitation.expiresAt,
       acceptedAt: invitation.acceptedAt,

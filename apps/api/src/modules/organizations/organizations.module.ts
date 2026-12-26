@@ -66,12 +66,12 @@ export function createOrganizationsModule(
     unitOfWork,
     auth: auth.facade,
     invitationAccounts: auth.invitationAccounts,
-    mail: auth.mail,
     audit: auth.audit,
     clock: auth.clock,
     logger,
     tokenPepper: env.INVITATION_TOKEN_PEPPER,
     ttlSeconds: INVITATION_TTL_SECONDS,
+    mailEncryptionKey: Buffer.from(env.MAIL_ENCRYPTION_KEY!, 'base64'),
   });
 
   const apiKeys = new ApiKeyService({

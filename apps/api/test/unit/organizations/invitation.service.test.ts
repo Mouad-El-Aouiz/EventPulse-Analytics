@@ -10,11 +10,12 @@ import type { PrismaOrganizationsUnitOfWork } from '../../../src/modules/organiz
 import type { OrganizationsFacade } from '../../../src/shared/contracts/organizations-facade.js';
 import type { InvitationAccountGateway } from '../../../src/shared/contracts/invitation-account-gateway.js';
 import { hashTokenWithPepper } from '../../../src/shared/crypto/token-hash.js';
+import { decryptMailToken } from '../../../src/shared/crypto/mail-token-encryption.js';
 import type { AuditPort } from '../../../src/shared/ports/audit.port.js';
-import type { MailPort, OrganizationInvitationMail } from '../../../src/shared/ports/mail.port.js';
 import type { ActorContext, AuthContext } from '../../../src/shared/types/actor-context.js';
 
 const PEPPER = 'invitation-pepper-at-least-32-characters';
+const MAIL_ENCRYPTION_KEY = Buffer.alloc(32, 7);
 const NOW = new Date('2026-06-01T12:00:00Z');
 const RAW_TOKEN = 'raw-invitation-token-value-1234567890';
 const ACTOR: ActorContext = {
@@ -101,6 +102,7 @@ function createHarness() {
     markRevoked: vi.fn().mockResolvedValue(1),
     markExpired: vi.fn().mockResolvedValue(1),
     revokePending: vi.fn(),
+    createMailOutbox: vi.fn().mockResolvedValue({ id: 'outbox-1' }),
   };
   const memberships = {
     findById: vi.fn().mockResolvedValue(membership()),
@@ -138,11 +140,7 @@ function createHarness() {
     issueSession: vi.fn().mockResolvedValue(issuedSession()),
     updateLastLogin: vi.fn().mockResolvedValue(undefined),
   };
-  const mail = {
-    assertAvailable: vi.fn().mockResolvedValue(undefined),
-    sendOrganizationInvitation: vi.fn().mockResolvedValue(undefined),
-    sendPasswordReset: vi.fn(),
-  };
+
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const logger = { error: vi.fn(), warn: vi.fn() };
   const unitOfWork = {
@@ -157,12 +155,12 @@ function createHarness() {
     unitOfWork: unitOfWork as unknown as PrismaOrganizationsUnitOfWork,
     auth: auth as unknown as AuthFacade,
     invitationAccounts: invitationAccounts as unknown as InvitationAccountGateway,
-    mail: mail as unknown as MailPort,
     audit: audit as unknown as AuditPort,
     clock: { now: () => NOW },
     logger: logger as unknown as Logger,
     tokenPepper: PEPPER,
     ttlSeconds: 7 * 24 * 60 * 60,
+    mailEncryptionKey: MAIL_ENCRYPTION_KEY,
   });
 
   return {
@@ -172,7 +170,6 @@ function createHarness() {
     organizations,
     gateway: invitationAccounts,
     auth,
-    mail,
     audit,
     logger,
   };
@@ -212,9 +209,12 @@ describe('InvitationService', () => {
     );
   });
 
-  it('stores only a peppered hash, sends the raw token once, and expires after 7 days', async () => {
+  it('stores a peppered hash and an encrypted token in the outbox', async () => {
     const harness = createHarness();
-    const stored = invitation({ expiresAt: new Date('2026-06-08T12:00:00Z') });
+    const stored = invitation({
+      expiresAt: new Date('2026-06-08T12:00:00Z'),
+    });
+
     harness.invitations.create.mockResolvedValue(stored);
 
     const view = await harness.service.create(
@@ -223,19 +223,52 @@ describe('InvitationService', () => {
       { ipAddress: null, userAgent: null },
     );
 
-    const mail = harness.mail.sendOrganizationInvitation.mock.calls[0]?.[0] as
-      OrganizationInvitationMail | undefined;
     const createInput = harness.invitations.create.mock.calls[0]?.[0] as {
       tokenHash: string;
       expiresAt: Date;
     };
 
-    expect(mail?.invitationToken).toHaveLength(43);
-    expect(createInput.tokenHash).toBe(hashTokenWithPepper(mail!.invitationToken, PEPPER));
-    expect(createInput.tokenHash).not.toBe(mail?.invitationToken);
-    expect(createInput.expiresAt).toEqual(new Date('2026-06-08T12:00:00Z'));
+    const outboxInput = harness.invitations.createMailOutbox.mock.calls[0]?.[0] as {
+      invitationId: string;
+      tokenCiphertext: string;
+      tokenIv: string;
+      tokenAuthTag: string;
+    };
+
+    const decryptedToken = decryptMailToken(
+      {
+        ciphertext: outboxInput.tokenCiphertext,
+        iv: outboxInput.tokenIv,
+        authTag: outboxInput.tokenAuthTag,
+      },
+      MAIL_ENCRYPTION_KEY,
+      stored.id,
+    );
+
+    expect(createInput.tokenHash).toBe(
+      hashTokenWithPepper(decryptedToken, PEPPER),
+    );
+
+    expect(createInput.tokenHash).not.toBe(decryptedToken);
+
+    expect(createInput.expiresAt).toEqual(
+      new Date('2026-06-08T12:00:00Z'),
+    );
+
+    expect(outboxInput.invitationId).toBe(stored.id);
+    expect(outboxInput.tokenCiphertext).not.toContain(decryptedToken);
+
+    expect(harness.invitations.createMailOutbox).toHaveBeenCalledTimes(1);
+
+    expect(
+      harness.invitations.create.mock.calls[0]?.[1],
+    ).toBe(
+      harness.invitations.createMailOutbox.mock.calls[0]?.[1],
+    );
+
     expect(view).not.toHaveProperty('token');
     expect(view).not.toHaveProperty('tokenHash');
+
     expect(harness.invitations.expirePendingForEmail).toHaveBeenCalledWith(
       'org-1',
       'invitee@example.test',
@@ -257,82 +290,6 @@ describe('InvitationService', () => {
     ).rejects.toMatchObject({ statusCode: 409, code: 'MEMBERSHIP_ALREADY_EXISTS' });
 
     expect(harness.invitations.create).not.toHaveBeenCalled();
-  });
-
-  it('revokes an invitation whose email delivery fails and logs no token', async () => {
-    const harness = createHarness();
-    harness.invitations.create.mockResolvedValue(invitation());
-    harness.mail.sendOrganizationInvitation.mockRejectedValue(new Error('smtp down'));
-
-    await expect(
-      harness.service.create(
-        ACTOR,
-        { email: 'invitee@example.test', role: 'ANALYST' },
-        { ipAddress: null, userAgent: null },
-      ),
-    ).rejects.toMatchObject({ statusCode: 503, code: 'INVITATION_DELIVERY_FAILED' });
-
-    expect(harness.invitations.markRevoked).toHaveBeenCalledWith('org-1', 'invitation-1', NOW);
-    expect(JSON.stringify(harness.logger.error.mock.calls)).not.toContain(RAW_TOKEN);
-  });
-
-  it('retries the fallback revocation after a transient failure', async () => {
-    const harness = createHarness();
-    harness.invitations.create.mockResolvedValue(invitation());
-    harness.mail.sendOrganizationInvitation.mockRejectedValue(new Error('smtp down'));
-    harness.invitations.markRevoked
-      .mockRejectedValueOnce(new Error(`revocation failed ${RAW_TOKEN}`))
-      .mockResolvedValueOnce(1);
-
-    await expect(
-      harness.service.create(
-        ACTOR,
-        { email: 'invitee@example.test', role: 'ANALYST' },
-        { ipAddress: null, userAgent: null },
-      ),
-    ).rejects.toMatchObject({ statusCode: 503, code: 'INVITATION_DELIVERY_FAILED' });
-
-    expect(harness.invitations.markRevoked).toHaveBeenCalledTimes(2);
-    expect(harness.logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: 'INVITATION_REVOCATION_FAILED',
-        invitationId: 'invitation-1',
-        organizationId: 'org-1',
-        attempt: 1,
-        requiresManualRevocation: false,
-      }),
-      expect.any(String),
-    );
-    expect(JSON.stringify(harness.logger.error.mock.calls)).not.toContain(RAW_TOKEN);
-  });
-
-  it('logs a sanitized manual-recovery alert when every revocation attempt fails', async () => {
-    const harness = createHarness();
-    harness.invitations.create.mockResolvedValue(invitation());
-    harness.mail.sendOrganizationInvitation.mockRejectedValue(new Error('smtp down'));
-    harness.invitations.markRevoked.mockRejectedValue(new Error(`revocation failed ${RAW_TOKEN}`));
-
-    await expect(
-      harness.service.create(
-        ACTOR,
-        { email: 'invitee@example.test', role: 'ANALYST' },
-        { ipAddress: null, userAgent: null },
-      ),
-    ).rejects.toMatchObject({ statusCode: 503, code: 'INVITATION_DELIVERY_FAILED' });
-
-    expect(harness.invitations.markRevoked).toHaveBeenCalledTimes(3);
-    expect(harness.logger.error).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        event: 'INVITATION_REVOCATION_FAILED',
-        invitationId: 'invitation-1',
-        organizationId: 'org-1',
-        attempt: 3,
-        maxAttempts: 3,
-        requiresManualRevocation: true,
-      }),
-      expect.any(String),
-    );
-    expect(JSON.stringify(harness.logger.error.mock.calls)).not.toContain(RAW_TOKEN);
   });
 
   it('rejects acceptance for a different email', async () => {

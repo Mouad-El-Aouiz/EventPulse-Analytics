@@ -33,6 +33,7 @@ export interface InvitationView {
   acceptedAt: string | null;
   revokedAt: string | null;
   createdAt: string;
+  mailStatus: InvitationMailStatus | null;
 }
 
 export interface ApiKeyView {
@@ -78,3 +79,5 @@ export interface ApiKeyCreatePayload {
   scopes: ['ingestion:write'];
   expiresAt?: string;
 }
+
+export type InvitationMailStatus = 'PENDING' | 'SENT' | 'FAILED';

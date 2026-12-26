@@ -5,11 +5,13 @@ import { logger as defaultLogger } from '../config/logger.js';
 import { getPrismaClient } from '../database/prisma.js';
 import { errorLogFields } from '../errors/error-logging.js';
 import { closeQueues, getMaintenanceQueue } from '../shared/queue/queues.js';
+import { getInvitationsQueue } from '../shared/queue/queues.js';
 import { closeSharedRedis } from '../shared/redis/redis-connection.js';
 import { ensureMaintenanceSchedules } from './maintenance-scheduler.js';
 import { getJobProcessor, hasJobProcessor } from './processors.js';
 import { registerDefaultProcessors } from './register-processors.js';
 import { createWorkerRuntime, type WorkerRole, type WorkerRuntime } from './worker-runtime.js';
+import { ensureInvitationMailSchedule } from './invitation-mail-scheduler.js';
 
 const WORKER_STARTED_MESSAGE = 'Worker started';
 const WORKER_START_FAILED_MESSAGE = 'Worker failed to start';
@@ -58,6 +60,9 @@ export async function startWorker(options: StartWorkerOptions = {}): Promise<Wor
       await ensureMaintenanceSchedules(getMaintenanceQueue(), logger, {
         importFileRetentionEnabled: env.IMPORT_FILE_RETENTION_DAYS !== undefined,
       });
+    }
+    if (role === 'invitations' || role === 'all') {
+      await ensureInvitationMailSchedule(getInvitationsQueue(), logger);
     }
   } catch (error) {
     if (runtime !== undefined) {

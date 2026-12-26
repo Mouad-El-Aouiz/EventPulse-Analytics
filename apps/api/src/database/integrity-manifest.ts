@@ -105,6 +105,7 @@ export const ALL_TABLES: string[] = [
   'organizations',
   'memberships',
   'invitations',
+  'invitation_mail_outbox',
   'api_keys',
   'events',
   'tickets',

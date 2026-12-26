@@ -28,6 +28,9 @@ const state = vi.hoisted(() => {
     closeRedis: vi.fn(async () => undefined),
     ensureSchedules: vi.fn(async () => undefined),
     maintenanceQueue: { name: 'maintenance' },
+    invitationsQueue: {
+      upsertJobScheduler: vi.fn(async () => undefined),
+    },
   };
 });
 
@@ -44,6 +47,7 @@ vi.mock('../../../src/worker/register-processors.js', () => ({
 vi.mock('../../../src/shared/queue/queues.js', () => ({
   closeQueues: state.closeQueues,
   getMaintenanceQueue: () => state.maintenanceQueue,
+  getInvitationsQueue: () => state.invitationsQueue,
 }));
 vi.mock('../../../src/shared/redis/redis-connection.js', () => ({
   closeSharedRedis: state.closeRedis,

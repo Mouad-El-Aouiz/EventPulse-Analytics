@@ -44,7 +44,7 @@ export function InvitationCreateDialog({
     <Dialog
       open
       title="Inviter un membre"
-      description="Création d’une invitation sécurisée. En V1, aucun fournisseur réel d’email n’est configuré : l’envoi par email n’est pas disponible."
+      description="Une invitation sécurisée sera créée et son email sera envoyé en arrière-plan. Le destinataire disposera de 7 jours pour l'accepter."
       onClose={() => {
         if (!isSubmitting) {
           onClose();

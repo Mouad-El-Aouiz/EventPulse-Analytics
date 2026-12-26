@@ -35,6 +35,14 @@ enum InvitationStatus {
   @@map("invitation_status")
 }
 
+enum InvitationMailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("invitation_mail_outbox_status")
+}
+
 enum ApiKeyStatus {
   ACTIVE
   REVOKED
@@ -365,9 +373,29 @@ model Invitation {
 
   organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "invitations_org_fk")
   invitedByUser User         @relation(fields: [invitedByUserId], references: [id], onDelete: Restrict, map: "invitations_user_fk")
+  mailOutbox InvitationMailOutbox?
 
   @@index([organizationId, status, createdAt], map: "invitations_org_status_idx")
   @@map("invitations")
+}
+
+model InvitationMailOutbox {
+  id             String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invitationId  String                      @unique(map: "invitation_mail_outbox_invitation_uq") @map("invitation_id") @db.Uuid
+  tokenCiphertext String                    @map("token_ciphertext")
+  tokenIv        String                      @map("token_iv") @db.VarChar(24)
+  tokenAuthTag   String                      @map("token_auth_tag") @db.VarChar(32)
+  status         InvitationMailOutboxStatus @default(PENDING)
+  attempts       Int                         @default(0)
+  availableAt    DateTime                    @default(now()) @map("available_at") @db.Timestamptz(3)
+  sentAt         DateTime?                   @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode  String?                     @map("last_error_code") @db.VarChar(100)
+  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade, map: "invitation_mail_outbox_invitation_fk")
+
+  @@index([status, availableAt, createdAt], map: "invitation_mail_outbox_dispatch_idx")
+  @@map("invitation_mail_outbox")
 }
 
 model ApiKey {

@@ -64,6 +64,14 @@ export function createOrganizationsRouter(deps: OrganizationsRoutesDependencies)
     validateRequest({ body: createInvitationBodySchema }),
     deps.controller.createInvitation,
   );
+
+  router.post(
+    '/current/invitations/:invitationId/resend',
+    adminOnly,
+    validateRequest({ params: invitationParamsSchema }),
+    deps.controller.resendInvitation,
+  );
+
   router.delete(
     '/current/invitations/:invitationId',
     adminOnly,

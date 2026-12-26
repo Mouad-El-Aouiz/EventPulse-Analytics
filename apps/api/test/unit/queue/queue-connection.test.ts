@@ -6,6 +6,7 @@ describe('BullMQ connection options', () => {
     expect(connectionOptionsFromUrl('redis://localhost:6379')).toEqual({
       host: 'localhost',
       port: 6379,
+      family: 0,
       maxRetriesPerRequest: null,
       enableOfflineQueue: false,
     });

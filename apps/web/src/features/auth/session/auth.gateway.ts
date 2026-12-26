@@ -1,6 +1,6 @@
 import { apiClient } from '@/lib/api/client';
 import type { RefreshSessionResult } from '@/lib/api/refresh';
-import { authApi } from '../api/auth.api';
+import { authApi, type AcceptInvitationPayload } from '../api/auth.api';
 import type { AuthResponse, LoginCredentials, MeResponse } from '../auth.types';
 
 export interface AuthGateway {
@@ -11,6 +11,7 @@ export interface AuthGateway {
   refreshSession: () => Promise<RefreshSessionResult>;
   getAccessToken: () => string | null;
   setAccessToken: (token: string | null) => void;
+  acceptInvitation: (payload: AcceptInvitationPayload) => Promise<AuthResponse>;
 }
 
 export const authGateway: AuthGateway = {
@@ -28,4 +29,5 @@ export const authGateway: AuthGateway = {
 
     apiClient.setAccessToken(token);
   },
+  acceptInvitation: (payload) => authApi.acceptInvitation(payload),
 };

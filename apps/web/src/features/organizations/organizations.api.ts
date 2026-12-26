@@ -30,6 +30,7 @@ export interface OrganizationsApi {
   createApiKey: (payload: ApiKeyCreatePayload) => Promise<CreatedApiKeyView>;
   revokeApiKey: (keyId: string) => Promise<void>;
   rotateApiKey: (keyId: string) => Promise<RotatedApiKeyView>;
+  resendInvitation: (invitationId: string) => Promise<InvitationView>;
 }
 
 export function createOrganizationsApi(
@@ -98,6 +99,14 @@ export function createOrganizationsApi(
       await client.request<void>(`/organizations/current/invitations/${invitationId}`, {
         method: 'DELETE',
       });
+    },
+    async resendInvitation(invitationId) {
+      const response = await client.request<ApiResponse<InvitationView>>(
+        `/organizations/current/invitations/${invitationId}/resend`,
+        { method: 'POST', body: {} },
+      );
+
+      return response.data;
     },
     async listApiKeys(signal) {
       const response = await client.request<ApiCollectionResponse<ApiKeyView>>(

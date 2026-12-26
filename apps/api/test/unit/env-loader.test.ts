@@ -71,6 +71,8 @@ describe('env loader', () => {
       MAINTENANCE_SESSION_RETENTION_DAYS: 30,
       MAINTENANCE_PASSWORD_RESET_RETENTION_DAYS: 7,
       ANALYTICS_MAX_COMPARE_EVENTS: 10,
+      MAIL_ENCRYPTION_KEY: 'BYfQOHPuI6FBEn6ITMFmHoWQqXoDcA4Y05gH382bXWA=',
+      WORKER_INVITATIONS_CONCURRENCY: 1,
     });
     expect(envConfigMock).toHaveBeenCalledWith(
       expect.objectContaining({

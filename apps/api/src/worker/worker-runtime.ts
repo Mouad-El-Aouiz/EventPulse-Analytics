@@ -11,13 +11,24 @@ import {
 import { queueConnectionOptions } from '../shared/queue/queue-connection.js';
 import type { JobProcessor } from './processors.js';
 
-export type WorkerRole = 'imports' | 'exports' | 'maintenance' | 'all';
+export type WorkerRole =
+  | 'imports'
+  | 'exports'
+  | 'maintenance'
+  | 'invitations'
+  | 'all';
 
 const ROLE_QUEUES: Record<WorkerRole, readonly QueueName[]> = {
   imports: [QUEUE_NAMES.imports],
   exports: [QUEUE_NAMES.exports],
   maintenance: [QUEUE_NAMES.maintenance],
-  all: [QUEUE_NAMES.imports, QUEUE_NAMES.exports, QUEUE_NAMES.maintenance],
+  invitations: [QUEUE_NAMES.invitations],
+  all: [
+    QUEUE_NAMES.imports,
+    QUEUE_NAMES.exports,
+    QUEUE_NAMES.maintenance,
+    QUEUE_NAMES.invitations,
+  ],
 };
 
 const WORKER_STARTUP_TIMEOUT_MS = 15_000;
@@ -34,6 +45,8 @@ function concurrencyFor(queueName: QueueName): number {
       return env.WORKER_EXPORTS_CONCURRENCY;
     case QUEUE_NAMES.maintenance:
       return env.WORKER_MAINTENANCE_CONCURRENCY;
+    case QUEUE_NAMES.invitations:
+      return env.WORKER_INVITATIONS_CONCURRENCY;
   }
 }
 

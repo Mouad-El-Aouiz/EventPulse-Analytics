@@ -34,9 +34,9 @@ function duplicates(values: readonly string[]): string[] {
 
 describe('integrity manifest', () => {
   it('declares the expected catalog counts', () => {
-    expect(ALL_TABLES).toHaveLength(20);
+    expect(ALL_TABLES).toHaveLength(21);
     expect(IMMUTABLE_TABLES).toHaveLength(3);
-    expect(MUTABLE_TABLES).toHaveLength(17);
+    expect(MUTABLE_TABLES).toHaveLength(18);
     expect(UPDATED_AT_TABLES).toHaveLength(14);
     expect(PARTIAL_UNIQUE_INDEXES).toHaveLength(6);
     expect(TRIGRAM_INDEXES).toHaveLength(5);
@@ -62,6 +62,7 @@ describe('integrity manifest', () => {
         'exports',
         'imports',
         'invitations',
+        'invitation_mail_outbox',
         'memberships',
         'organizations',
         'participants',

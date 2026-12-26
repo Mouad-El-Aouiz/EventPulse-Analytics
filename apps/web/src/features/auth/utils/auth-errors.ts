@@ -59,3 +59,34 @@ export function getSessionErrorMessage(error: unknown): string {
 
   return GENERIC_SESSION_MESSAGE;
 }
+
+export function getInvitationAcceptErrorMessage(error: unknown): string {
+  if (error instanceof ApiNetworkError) {
+    return NETWORK_MESSAGE;
+  }
+
+  if (!(error instanceof ApiError)) {
+    return 'L’acceptation de l’invitation a échoué. Réessayez.';
+  }
+
+  switch (error.code) {
+    case 'INVITATION_INVALID':
+      return 'Ce lien d’invitation est invalide, expiré ou déjà utilisé. Demandez une nouvelle invitation à votre administrateur.';
+
+    case 'MEMBERSHIP_ALREADY_EXISTS':
+      return 'Vous êtes déjà membre de cette organisation. Essayez de vous connecter.';
+
+    case 'AUTH_RATE_LIMITED':
+      return error.retryAfterSeconds === undefined
+        ? 'Trop de tentatives. Réessayez plus tard.'
+        : `Trop de tentatives. Réessayez dans ${error.retryAfterSeconds} secondes.`;
+
+    case 'VALIDATION_ERROR':
+      return 'Les informations saisies sont invalides. Vérifiez votre mot de passe.';
+
+    default:
+      return error.status >= 500
+        ? SERVICE_UNAVAILABLE_MESSAGE
+        : 'L’acceptation de l’invitation a échoué. Vérifiez votre lien et réessayez.';
+  }
+}

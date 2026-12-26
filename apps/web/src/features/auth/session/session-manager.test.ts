@@ -26,6 +26,7 @@ function createHarness(overrides: Partial<AuthGateway> = {}) {
       accessToken: LOGIN_RESPONSE.accessToken,
     })),
     getAccessToken: vi.fn(() => token),
+    acceptInvitation: vi.fn().mockResolvedValue(LOGIN_RESPONSE),
     setAccessToken: vi.fn((nextToken: string | null) => {
       token = nextToken;
     }),

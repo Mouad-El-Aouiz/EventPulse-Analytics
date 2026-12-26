@@ -178,3 +178,19 @@ export function useRotateApiKeyMutation(
     },
   });
 }
+
+export function useResendInvitationMutation(
+  organizationId: string,
+  api: OrganizationsApi = organizationsApi,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (invitationId: string) => api.resendInvitation(invitationId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: organizationKeys.invitations(organizationId),
+      });
+    },
+  });
+}

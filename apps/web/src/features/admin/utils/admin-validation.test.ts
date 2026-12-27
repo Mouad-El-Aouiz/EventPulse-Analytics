@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ApiKeyView, OrganizationView } from '@/features/organizations/organizations.types';
+import type { OrganizationView } from '@/features/organizations/organizations.types';
 import {
-  API_KEY_SCOPE,
-  buildApiKeyCreatePayload,
   buildInvitationPayload,
   buildOrganizationUpdate,
-  isApiKeyExpired,
   organizationSettingsFromView,
   validateAuditTextFilters,
 } from './admin-validation';
@@ -20,18 +17,6 @@ const ORGANIZATION: OrganizationView = {
   role: 'OWNER',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-02T00:00:00.000Z',
-};
-
-const API_KEY: ApiKeyView = {
-  id: '33333333-3333-4333-8333-333333333333',
-  name: 'Ingestion',
-  keyPrefix: 'epk_abcdef',
-  scopes: ['ingestion:write'],
-  status: 'ACTIVE',
-  lastUsedAt: null,
-  expiresAt: null,
-  revokedAt: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
 };
 
 describe('organization settings validation', () => {
@@ -112,46 +97,6 @@ describe('invitation validation', () => {
 
     expect(result.payload).toBeNull();
     expect(result.errors.email).toBe('Saisissez une adresse email valide.');
-  });
-});
-
-describe('API key validation', () => {
-  const now = new Date('2026-01-01T12:00:00.000Z');
-
-  it('builds a scoped payload with an ISO future expiry', () => {
-    const result = buildApiKeyCreatePayload(
-      { name: '  Partenaire  ', expiresAtLocal: '2026-06-01T10:00' },
-      now,
-    );
-
-    expect(result.errors).toEqual({});
-    expect(result.payload?.name).toBe('Partenaire');
-    expect(result.payload?.scopes).toEqual([API_KEY_SCOPE]);
-    expect(result.payload?.expiresAt).toBe(new Date('2026-06-01T10:00').toISOString());
-  });
-
-  it('accepts a missing expiry and rejects a past expiry', () => {
-    expect(buildApiKeyCreatePayload({ name: 'Sans expiration', expiresAtLocal: '' }, now)).toEqual({
-      payload: { name: 'Sans expiration', scopes: [API_KEY_SCOPE] },
-      errors: {},
-    });
-
-    const past = buildApiKeyCreatePayload(
-      { name: 'Ancienne', expiresAtLocal: '2025-12-01T10:00' },
-      now,
-    );
-    expect(past.payload).toBeNull();
-    expect(past.errors.expiresAt).toBe('La date d’expiration doit être future.');
-  });
-
-  it('requires a name and detects expired keys', () => {
-    const missing = buildApiKeyCreatePayload({ name: '  ', expiresAtLocal: '' }, now);
-    expect(missing.payload).toBeNull();
-    expect(missing.errors.name).toBe('Le nom est obligatoire.');
-
-    expect(isApiKeyExpired(API_KEY, now)).toBe(false);
-    expect(isApiKeyExpired({ ...API_KEY, expiresAt: '2025-12-31T00:00:00.000Z' }, now)).toBe(true);
-    expect(isApiKeyExpired({ ...API_KEY, status: 'REVOKED' }, now)).toBe(false);
   });
 });
 

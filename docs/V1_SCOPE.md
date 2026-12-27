@@ -12,6 +12,7 @@ La V1 privilégie un socle métier cohérent, fonctionnel et démontrable. Une f
 - Isolement des données par organisation.
 - Contrôle d'accès aux ressources et protection des données.
 - Gestion des organisations et de leurs utilisateurs dans les limites réellement implémentées.
+- Gestion des membres et des invitations : création, consultation, renvoi, révocation et acceptation d’une invitation.
 
 ### Gestion événementielle
 - Gestion des événements.
@@ -41,18 +42,17 @@ La V1 privilégie un socle métier cohérent, fonctionnel et démontrable. Une f
 
 | Fonctionnalité | État / décision | Périmètre prévu pour V2 |
 |---|---|---|
-| Gestion des API Keys | Reportée | Création, consultation, rotation et révocation des clés administratives |
+| Gestion administrative des API Keys | Non exposée dans les routes V1 | Création, consultation, rotation et révocation des clés administratives |
 | Authentification machine `X-API-Key` | Non active | Authentification des clients et systèmes externes |
 | Machine Ingestion API | Aucun endpoint actif | Réception de données depuis des systèmes externes |
 | Workers dédiés à l'ingestion machine | Absents | Traitement asynchrone des données ingérées |
-| Réinitialisation du mot de passe par email | Non opérationnelle sans livraison réelle des emails | Workflow complet de demande, génération et validation du lien de réinitialisation |
-| Livraison réelle des emails | Absente | Intégration d'un fournisseur d'email et gestion de la livraison |
+| Livraison des emails de réinitialisation du mot de passe | Désactivée en V1 ; `sendPasswordReset()` renvoie une erreur de livraison indisponible | Livraison du lien de réinitialisation et gestion complète du parcours email |
 | Détection automatique des participants dupliqués | Absente | Détection et proposition de rapprochement automatique |
 | Socket.IO et mises à jour temps réel | Non implémentés | Notifications et mises à jour en temps réel |
 | Imports Excel/XLSX | Absents | Importation de fichiers Excel |
 | Template CSV téléchargeable | Absent | Téléchargement de modèles adaptés aux imports |
 
-Les éléments reportés en V2 ne doivent pas être considérés comme des fonctionnalités V1 actives. Les composants techniques encore utilisés par la V1 ne doivent toutefois pas être supprimés sans analyse de leurs dépendances.
+La livraison des invitations est une capacité V1 distincte : elle utilise Resend lorsque `RESEND_API_KEY`, `MAIL_FROM` et `WEB_APP_URL` sont tous configurés. La livraison des emails de réinitialisation du mot de passe reste désactivée, même avec cette configuration. Les éléments reportés en V2 ne doivent pas être considérés comme des fonctionnalités V1 actives. Les composants techniques encore utilisés par la V1 ne doivent toutefois pas être supprimés sans analyse de leurs dépendances.
 
 ## 3. Améliorations futures — hors périmètre fonctionnel V1
 

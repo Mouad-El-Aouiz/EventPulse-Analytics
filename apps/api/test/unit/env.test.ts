@@ -8,7 +8,6 @@ const JWT_ACCESS_SECRET = 'production-jwt-secret-at-least-32-characters';
 const REFRESH_TOKEN_PEPPER = 'production-refresh-pepper-at-least-32-chars';
 const PASSWORD_RESET_TOKEN_PEPPER = 'production-reset-pepper-at-least-32-chars';
 const INVITATION_TOKEN_PEPPER = 'production-invitation-pepper-at-least-32-chars';
-const API_KEY_PEPPER = 'production-api-key-pepper-at-least-32-chars';
 const CORS_ALLOWED_ORIGINS = 'https://app.eventpulse.example';
 const REDIS_URL = 'redis://localhost:6379';
 const PRODUCTION_MAIL_ENCRYPTION_KEY = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=';
@@ -19,7 +18,6 @@ const productionAuthEnv = {
   REFRESH_TOKEN_PEPPER,
   PASSWORD_RESET_TOKEN_PEPPER,
   INVITATION_TOKEN_PEPPER,
-  API_KEY_PEPPER,
   CORS_ALLOWED_ORIGINS,
   REDIS_URL,
   MAIL_ENCRYPTION_KEY: PRODUCTION_MAIL_ENCRYPTION_KEY,
@@ -34,7 +32,6 @@ const defaultAuthConfig = {
   REFRESH_TOKEN_PEPPER: 'development-only-refresh-pepper-change-before-production',
   PASSWORD_RESET_TOKEN_PEPPER: 'development-only-reset-pepper-change-before-production',
   INVITATION_TOKEN_PEPPER: 'development-only-invitation-pepper-change-before-production',
-  API_KEY_PEPPER: 'development-only-api-key-pepper-change-before-production',
   REFRESH_SLIDING_TTL_SECONDS: 604_800,
   SESSION_ABSOLUTE_TTL_SECONDS: 2_592_000,
   PASSWORD_RESET_TTL_SECONDS: 1_800,
@@ -98,7 +95,6 @@ describe('parseEnv', () => {
       REFRESH_TOKEN_PEPPER,
       PASSWORD_RESET_TOKEN_PEPPER,
       INVITATION_TOKEN_PEPPER,
-      API_KEY_PEPPER,
       CORS_ALLOWED_ORIGINS,
       REDIS_URL,
       AUTH_COOKIE_SECURE: true,
@@ -208,7 +204,6 @@ describe('parseEnv', () => {
       'REFRESH_TOKEN_PEPPER',
       'PASSWORD_RESET_TOKEN_PEPPER',
       'INVITATION_TOKEN_PEPPER',
-      'API_KEY_PEPPER',
     ] as const) {
       const withoutSecret: Record<string, string | undefined> = { ...base };
       delete withoutSecret[name];

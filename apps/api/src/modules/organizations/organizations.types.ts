@@ -46,26 +46,6 @@ export interface InvitationView {
   mailStatus: InvitationMailOutboxStatus | null;
 }
 
-export interface ApiKeyView {
-  id: string;
-  name: string;
-  keyPrefix: string;
-  scopes: string[];
-  status: 'ACTIVE' | 'REVOKED';
-  lastUsedAt: Date | null;
-  expiresAt: Date | null;
-  revokedAt: Date | null;
-  createdAt: Date;
-}
-
-export interface CreatedApiKeyView extends ApiKeyView {
-  secret: string;
-}
-
-export interface RotatedApiKeyView extends CreatedApiKeyView {
-  replacedKeyId: string;
-}
-
 export interface UpdateOrganizationInput {
   name?: string;
   slug?: string;
@@ -88,15 +68,4 @@ export interface AcceptInvitationWithTokenInput {
   token: string;
   password: string;
   displayName?: string;
-}
-
-export interface CreateApiKeyInput {
-  name: string;
-  scopes: string[];
-  expiresAt?: Date;
-}
-
-export interface RotateApiKeyInput {
-  name?: string;
-  expiresAt?: Date;
 }

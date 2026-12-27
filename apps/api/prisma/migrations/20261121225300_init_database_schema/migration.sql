@@ -14,9 +14,6 @@ CREATE TYPE "membership_status" AS ENUM ('ACTIVE', 'DISABLED');
 CREATE TYPE "invitation_status" AS ENUM ('PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED');
 
 -- CreateEnum
-CREATE TYPE "api_key_status" AS ENUM ('ACTIVE', 'REVOKED');
-
--- CreateEnum
 CREATE TYPE "event_type" AS ENUM ('EXHIBITION', 'CONFERENCE', 'WORKSHOP', 'TRADE_SHOW', 'OTHER');
 
 -- CreateEnum
@@ -167,25 +164,6 @@ CREATE TABLE "invitations" (
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "invitations_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "api_keys" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-    "organization_id" UUID NOT NULL,
-    "name" VARCHAR(100) NOT NULL,
-    "key_prefix" VARCHAR(16) NOT NULL,
-    "key_hash" TEXT NOT NULL,
-    "scopes" TEXT[] DEFAULT ARRAY['ingestion:write']::TEXT[],
-    "status" "api_key_status" NOT NULL DEFAULT 'ACTIVE',
-    "last_used_at" TIMESTAMPTZ(3),
-    "expires_at" TIMESTAMPTZ(3),
-    "revoked_at" TIMESTAMPTZ(3),
-    "created_by_user_id" UUID NOT NULL,
-    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(3) NOT NULL,
-
-    CONSTRAINT "api_keys_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -486,12 +464,6 @@ CREATE UNIQUE INDEX "invitations_token_uq" ON "invitations"("token_hash");
 CREATE INDEX "invitations_org_status_idx" ON "invitations"("organization_id", "status", "created_at");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "api_keys_hash_uq" ON "api_keys"("key_hash");
-
--- CreateIndex
-CREATE INDEX "api_keys_org_status_idx" ON "api_keys"("organization_id", "status");
-
--- CreateIndex
 CREATE INDEX "events_org_status_start_idx" ON "events"("organization_id", "status", "start_at");
 
 -- CreateIndex
@@ -646,12 +618,6 @@ ALTER TABLE "invitations" ADD CONSTRAINT "invitations_org_fk" FOREIGN KEY ("orga
 
 -- AddForeignKey
 ALTER TABLE "invitations" ADD CONSTRAINT "invitations_user_fk" FOREIGN KEY ("invited_by_user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_org_fk" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "api_keys" ADD CONSTRAINT "api_keys_user_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "events" ADD CONSTRAINT "events_org_fk" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -8,6 +8,4 @@ export const organizationKeys = {
     [...organizationKeys.root(organizationId), 'members'] as const,
   invitations: (organizationId: string) =>
     [...organizationKeys.root(organizationId), 'invitations'] as const,
-  apiKeys: (organizationId: string) =>
-    [...organizationKeys.root(organizationId), 'api-keys'] as const,
 };

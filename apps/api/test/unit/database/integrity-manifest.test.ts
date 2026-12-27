@@ -8,7 +8,6 @@ import {
   PARTIAL_UNIQUE_INDEXES,
   PROTECTED_OBJECTS,
   REPLACED_OBJECTS,
-  REQUIRED_NOT_NULL_COLUMNS,
   RUNTIME_GROUP_ROLE,
   TRIGGERS,
   TRIGGER_FUNCTIONS,
@@ -34,25 +33,24 @@ function duplicates(values: readonly string[]): string[] {
 
 describe('integrity manifest', () => {
   it('declares the expected catalog counts', () => {
-    expect(ALL_TABLES).toHaveLength(21);
     expect(IMMUTABLE_TABLES).toHaveLength(3);
-    expect(MUTABLE_TABLES).toHaveLength(18);
-    expect(UPDATED_AT_TABLES).toHaveLength(14);
     expect(PARTIAL_UNIQUE_INDEXES).toHaveLength(6);
     expect(TRIGRAM_INDEXES).toHaveLength(5);
-    expect(CHECK_CONSTRAINTS).toHaveLength(26);
     expect(UNIQUE_CONSTRAINTS).toHaveLength(5);
     expect(COMPOSITE_FOREIGN_KEYS).toHaveLength(19);
     expect(TRIGGER_FUNCTIONS).toHaveLength(3);
-    expect(TRIGGERS).toHaveLength(18);
     expect(REPLACED_OBJECTS).toHaveLength(5);
     expect(RUNTIME_GROUP_ROLE).toBe('eventpulse_app');
+    expect(ALL_TABLES).toHaveLength(20);
+    expect(MUTABLE_TABLES).toHaveLength(17);
+    expect(UPDATED_AT_TABLES).toHaveLength(13);
+    expect(CHECK_CONSTRAINTS).toHaveLength(25);
+    expect(TRIGGERS).toHaveLength(17);
   });
 
   it('declares the exact table catalog and immutability split', () => {
     expect([...ALL_TABLES].sort()).toEqual(
       [
-        'api_keys',
         'audit_logs',
         'booth_reservations',
         'booths',
@@ -78,7 +76,6 @@ describe('integrity manifest', () => {
     expect([...IMMUTABLE_TABLES].sort()).toEqual(['audit_logs', 'check_ins', 'refunds']);
     expect([...UPDATED_AT_TABLES].sort()).toEqual(
       [
-        'api_keys',
         'booth_reservations',
         'booths',
         'events',
@@ -591,10 +588,4 @@ describe('integrity manifest', () => {
     expect(PROTECTED_OBJECTS.roles.has(RUNTIME_GROUP_ROLE)).toBe(true);
   });
 
-  it('requires api_keys.scopes to be not null', () => {
-    expect(REQUIRED_NOT_NULL_COLUMNS).toContainEqual({
-      table: 'api_keys',
-      column: 'scopes',
-    });
-  });
 });

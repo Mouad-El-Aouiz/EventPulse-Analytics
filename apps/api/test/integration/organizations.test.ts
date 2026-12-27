@@ -12,12 +12,10 @@ import { SessionService } from '../../src/modules/auth/services/session.service.
 import { TokenService } from '../../src/modules/auth/services/token.service.js';
 import { PrismaAuditWriter } from '../../src/modules/audit/audit.writer.js';
 import { PrismaOrganizationsFacade } from '../../src/modules/organizations/organizations-reader.js';
-import { ApiKeyRepository } from '../../src/modules/organizations/repositories/api-key.repository.js';
 import { InvitationRepository } from '../../src/modules/organizations/repositories/invitation.repository.js';
 import { MembershipRepository } from '../../src/modules/organizations/repositories/membership.repository.js';
 import { OrganizationRepository } from '../../src/modules/organizations/repositories/organization.repository.js';
 import { PrismaOrganizationsUnitOfWork } from '../../src/modules/organizations/repositories/organizations-unit-of-work.js';
-import { ApiKeyService } from '../../src/modules/organizations/services/api-key.service.js';
 import { InvitationService } from '../../src/modules/organizations/services/invitation.service.js';
 import { MembershipService } from '../../src/modules/organizations/services/membership.service.js';
 import { OrganizationService } from '../../src/modules/organizations/services/organization.service.js';
@@ -38,7 +36,6 @@ import {
 
 const INVITATION_PEPPER = 'integration-invitation-pepper-at-least-32';
 const MAIL_ENCRYPTION_KEY = Buffer.alloc(32, 7);
-const API_KEY_PEPPER = 'integration-api-key-pepper-at-least-32';
 const REFRESH_PEPPER = 'integration-refresh-pepper-at-least-32';
 const JWT_SECRET = 'integration-jwt-secret-at-least-32-characters';
 const METADATA = { ipAddress: '203.0.113.9', userAgent: 'vitest-integration' };
@@ -66,7 +63,6 @@ function createHarness(options: HarnessOptions = {}) {
   const demotionOrganizations = options.demotionOrganizations ?? organizationsRepository;
   const membershipsRepository = new MembershipRepository(client);
   const invitationsRepository = new InvitationRepository(client);
-  const apiKeysRepository = new ApiKeyRepository(client);
   const users = new UserRepository(client);
   const sessions = new SessionRepository(client);
   const auth = new AuthFacade(users, sessions);
@@ -129,16 +125,6 @@ function createHarness(options: HarnessOptions = {}) {
       logger,
       tokenPepper: INVITATION_PEPPER,
       ttlSeconds: 7 * 24 * 60 * 60,
-    }),
-    apiKeys: new ApiKeyService({
-      apiKeys: apiKeysRepository,
-      memberships: membershipsRepository,
-      organizations: operationOrganizations,
-      unitOfWork,
-      audit,
-      clock,
-      logger,
-      keyPepper: API_KEY_PEPPER,
     }),
   };
 }
@@ -591,192 +577,6 @@ describe('organizations integration', () => {
         client.invitation.findUniqueOrThrow({ where: { id: seeded.invitationId } }),
       ).resolves.toMatchObject({ status: 'PENDING' });
     });
-
-    it('lets API key creation finish before demotion when it acquires the organization lock first', async () => {
-      const tenant = await createTenant(client);
-      const admin = await addMember(tenant, 'ADMIN');
-
-      const { operation, demotion } = await runOrderedRace(
-        'operation-first',
-        (race) =>
-          race.apiKeys.create(
-            admin.actor,
-            { name: 'Race key', scopes: ['ingestion:write'] },
-            METADATA,
-          ),
-        (race) =>
-          race.memberships.update(
-            actorFor(tenant),
-            admin.membership.id,
-            { role: 'VIEWER' },
-            METADATA,
-          ),
-      );
-
-      expect(operation.status).toBe('fulfilled');
-      expect(demotion.status).toBe('fulfilled');
-      expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
-        1,
-      );
-      await expect(storedRole(admin.membership.id)).resolves.toBe('VIEWER');
-    });
-
-    it('rejects API key creation after demotion commits first', async () => {
-      const tenant = await createTenant(client);
-      const admin = await addMember(tenant, 'ADMIN');
-
-      const { operation, demotion } = await runOrderedRace(
-        'demotion-first',
-        (race) =>
-          race.apiKeys.create(
-            admin.actor,
-            { name: 'Race key', scopes: ['ingestion:write'] },
-            METADATA,
-          ),
-        (race) =>
-          race.memberships.update(
-            actorFor(tenant),
-            admin.membership.id,
-            { role: 'VIEWER' },
-            METADATA,
-          ),
-      );
-
-      expect(demotion.status).toBe('fulfilled');
-      expect(operation).toMatchObject({
-        status: 'rejected',
-        reason: expect.objectContaining({ statusCode: 403, code: 'AUTH_FORBIDDEN' }),
-      });
-      expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
-        0,
-      );
-    });
-
-    it('lets API key revocation finish before demotion when it acquires the organization lock first', async () => {
-      const tenant = await createTenant(client);
-      const admin = await addMember(tenant, 'ADMIN');
-      const created = await harness.apiKeys.create(
-        admin.actor,
-        { name: 'Race revoke', scopes: ['ingestion:write'] },
-        METADATA,
-      );
-
-      const { operation, demotion } = await runOrderedRace(
-        'operation-first',
-        (race) => race.apiKeys.revoke(admin.actor, created.id, METADATA),
-        (race) =>
-          race.memberships.update(
-            actorFor(tenant),
-            admin.membership.id,
-            { role: 'VIEWER' },
-            METADATA,
-          ),
-      );
-
-      expect(operation.status).toBe('fulfilled');
-      expect(demotion.status).toBe('fulfilled');
-      await expect(
-        client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-      ).resolves.toMatchObject({ status: 'REVOKED' });
-    });
-
-    it('rejects API key revocation after demotion commits first', async () => {
-      const tenant = await createTenant(client);
-      const admin = await addMember(tenant, 'ADMIN');
-      const created = await harness.apiKeys.create(
-        admin.actor,
-        { name: 'Race revoke', scopes: ['ingestion:write'] },
-        METADATA,
-      );
-
-      const { operation, demotion } = await runOrderedRace(
-        'demotion-first',
-        (race) => race.apiKeys.revoke(admin.actor, created.id, METADATA),
-        (race) =>
-          race.memberships.update(
-            actorFor(tenant),
-            admin.membership.id,
-            { role: 'VIEWER' },
-            METADATA,
-          ),
-      );
-
-      expect(demotion.status).toBe('fulfilled');
-      expect(operation).toMatchObject({
-        status: 'rejected',
-        reason: expect.objectContaining({ statusCode: 403, code: 'AUTH_FORBIDDEN' }),
-      });
-      await expect(
-        client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-      ).resolves.toMatchObject({ status: 'ACTIVE' });
-    });
-
-    it('lets API key rotation finish before demotion when it acquires the organization lock first', async () => {
-      const tenant = await createTenant(client);
-      const admin = await addMember(tenant, 'ADMIN');
-      const created = await harness.apiKeys.create(
-        admin.actor,
-        { name: 'Race rotate', scopes: ['ingestion:write'] },
-        METADATA,
-      );
-
-      const { operation, demotion } = await runOrderedRace(
-        'operation-first',
-        (race) => race.apiKeys.rotate(admin.actor, created.id, {}, METADATA),
-        (race) =>
-          race.memberships.update(
-            actorFor(tenant),
-            admin.membership.id,
-            { role: 'VIEWER' },
-            METADATA,
-          ),
-      );
-
-      expect(operation.status).toBe('fulfilled');
-      expect(demotion.status).toBe('fulfilled');
-      await expect(
-        client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-      ).resolves.toMatchObject({ status: 'REVOKED' });
-      expect(
-        await client.apiKey.count({
-          where: { organizationId: tenant.organization.id, status: 'ACTIVE' },
-        }),
-      ).toBe(1);
-    });
-
-    it('rejects API key rotation after demotion commits first', async () => {
-      const tenant = await createTenant(client);
-      const admin = await addMember(tenant, 'ADMIN');
-      const created = await harness.apiKeys.create(
-        admin.actor,
-        { name: 'Race rotate', scopes: ['ingestion:write'] },
-        METADATA,
-      );
-
-      const { operation, demotion } = await runOrderedRace(
-        'demotion-first',
-        (race) => race.apiKeys.rotate(admin.actor, created.id, {}, METADATA),
-        (race) =>
-          race.memberships.update(
-            actorFor(tenant),
-            admin.membership.id,
-            { role: 'VIEWER' },
-            METADATA,
-          ),
-      );
-
-      expect(demotion.status).toBe('fulfilled');
-      expect(operation).toMatchObject({
-        status: 'rejected',
-        reason: expect.objectContaining({ statusCode: 403, code: 'AUTH_FORBIDDEN' }),
-      });
-      await expect(
-        client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-      ).resolves.toMatchObject({ status: 'ACTIVE' });
-      expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
-        1,
-      );
-    });
   });
 
   it('returns 404 for a membership from another organization', async () => {
@@ -977,29 +777,6 @@ describe('organizations integration', () => {
         METADATA,
       ),
     ).rejects.toMatchObject({ statusCode: 400 });
-  });
-
-  it('creates a one-time API secret, validates it, and revokes it', async () => {
-    const tenant = await createTenant(client);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Ingestion', scopes: ['ingestion:write'] },
-      METADATA,
-    );
-
-    const stored = await client.apiKey.findUniqueOrThrow({ where: { id: created.id } });
-    const list = await harness.apiKeys.list(actorFor(tenant));
-
-    expect(stored.keyHash).toBe(hashTokenWithPepper(created.secret, API_KEY_PEPPER));
-    expect(stored.keyHash).not.toContain(created.secret);
-    expect(list[0]).not.toHaveProperty('secret');
-
-    await harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA);
-
-    const otherTenant = await createTenant(client);
-    await expect(
-      harness.apiKeys.revoke(actorFor(otherTenant), created.id, METADATA),
-    ).rejects.toMatchObject({ statusCode: 404, code: 'API_KEY_NOT_FOUND' });
   });
 
   it('provisions a new account, membership and session from a public invitation token', async () => {
@@ -1344,131 +1121,6 @@ describe('organizations integration', () => {
     }
   });
 
-  it('rotates an API key atomically and invalidates the previous secret immediately', async () => {
-    const tenant = await createTenant(client);
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Rotation', scopes: ['ingestion:write'], expiresAt },
-      METADATA,
-    );
-
-    const rotated = await harness.apiKeys.rotate(actorFor(tenant), created.id, {}, METADATA);
-
-    expect(rotated.replacedKeyId).toBe(created.id);
-    expect(rotated.scopes).toEqual(['ingestion:write']);
-    expect(rotated.expiresAt).toEqual(expiresAt);
-    await expect(
-      client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-    ).resolves.toMatchObject({ status: 'REVOKED' });
-
-    const otherTenant = await createTenant(client);
-    await expect(
-      harness.apiKeys.rotate(actorFor(otherTenant), rotated.id, {}, METADATA),
-    ).rejects.toMatchObject({ statusCode: 404, code: 'API_KEY_NOT_FOUND' });
-  });
-
-  it('allows only one of two concurrent rotations of the same API key', async () => {
-    const tenant = await createTenant(client);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Concurrent', scopes: ['ingestion:write'] },
-      METADATA,
-    );
-    const gate = startGate(2);
-
-    const results = await Promise.allSettled([
-      gate(() => harness.apiKeys.rotate(actorFor(tenant), created.id, {}, METADATA)),
-      gate(() => harness.apiKeys.rotate(actorFor(tenant), created.id, {}, METADATA)),
-    ]);
-    const fulfilled = results.filter((result) => result.status === 'fulfilled');
-    const rejected = results.filter((result) => result.status === 'rejected');
-
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    expect(rejected[0]).toMatchObject({
-      reason: expect.objectContaining({ statusCode: 409, code: 'API_KEY_NOT_ACTIVE' }),
-    });
-
-    const keys = await client.apiKey.findMany({
-      where: { organizationId: tenant.organization.id },
-    });
-    expect(keys).toHaveLength(2);
-    expect(keys.filter((key) => key.status === 'ACTIVE')).toHaveLength(1);
-  });
-
-  it('creates independent keys concurrently', async () => {
-    const tenant = await createTenant(client);
-    const gate = startGate(2);
-
-    const results = await Promise.all([
-      gate(() =>
-        harness.apiKeys.create(
-          actorFor(tenant),
-          { name: 'Concurrent A', scopes: ['ingestion:write'] },
-          METADATA,
-        ),
-      ),
-      gate(() =>
-        harness.apiKeys.create(
-          actorFor(tenant),
-          { name: 'Concurrent B', scopes: ['ingestion:write'] },
-          METADATA,
-        ),
-      ),
-    ]);
-
-    expect(new Set(results.map((created) => created.id)).size).toBe(2);
-    expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
-      2,
-    );
-  });
-
-  it('serializes two concurrent revocations and audits only one change', async () => {
-    const tenant = await createTenant(client);
-    const created = await harness.apiKeys.create(
-      actorFor(tenant),
-      { name: 'Double revoke', scopes: ['ingestion:write'] },
-      METADATA,
-    );
-    const gate = startGate(2);
-
-    const results = await Promise.allSettled([
-      gate(() => harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA)),
-      gate(() => harness.apiKeys.revoke(actorFor(tenant), created.id, METADATA)),
-    ]);
-
-    expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
-    await expect(
-      client.apiKey.findUniqueOrThrow({ where: { id: created.id } }),
-    ).resolves.toMatchObject({ status: 'REVOKED' });
-    expect(
-      await client.auditLog.count({
-        where: {
-          organizationId: tenant.organization.id,
-          actionType: 'API_KEY_REVOKED',
-          resourceId: created.id,
-        },
-      }),
-    ).toBe(1);
-  });
-
-  it('rejects an expiry in the past', async () => {
-    const tenant = await createTenant(client);
-
-    await expect(
-      harness.apiKeys.create(
-        actorFor(tenant),
-        {
-          name: 'Expired',
-          scopes: ['ingestion:write'],
-          expiresAt: new Date(Date.now() - 60_000),
-        },
-        METADATA,
-      ),
-    ).rejects.toMatchObject({ statusCode: 400, code: 'API_KEY_EXPIRY_INVALID' });
-  });
-
   it('authorizes administrative writes from the membership stored in the database, not the token hint', async () => {
     const tenant = await createTenant(client);
     const viewer = await addMember(tenant, 'VIEWER');
@@ -1491,15 +1143,8 @@ describe('organizations integration', () => {
     ).rejects.toMatchObject({ statusCode: 403 });
 
     await expect(
-      harness.apiKeys.create(staleActor, { name: 'Stale', scopes: ['ingestion:write'] }, METADATA),
-    ).rejects.toMatchObject({ statusCode: 403 });
-
-    await expect(
       client.membership.findUniqueOrThrow({ where: { id: viewer.membership.id } }),
     ).resolves.toMatchObject({ role: 'VIEWER' });
-    expect(await client.apiKey.count({ where: { organizationId: tenant.organization.id } })).toBe(
-      0,
-    );
   });
 
   it('returns 404 when revoking an invitation from another organization', async () => {

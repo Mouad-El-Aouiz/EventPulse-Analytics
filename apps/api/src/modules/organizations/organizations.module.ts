@@ -4,7 +4,6 @@ import { getPrismaClient } from '../../database/prisma.js';
 import { createRateLimiter } from '../../shared/rate-limit/create-rate-limiter.js';
 import { getSharedAuthRuntime, type SharedAuthRuntime } from '../auth/auth.module.js';
 import { createPublicInvitationRateLimitMiddleware } from './middleware/public-invitation-rate-limit.middleware.js';
-import { ApiKeyService } from './services/api-key.service.js';
 import { InvitationService } from './services/invitation.service.js';
 import { MembershipService } from './services/membership.service.js';
 import { OrganizationService } from './services/organization.service.js';
@@ -14,7 +13,6 @@ import {
   createInvitationsAcceptRouter,
   createOrganizationsRouter,
 } from './organizations.routes.js';
-import { ApiKeyRepository } from './repositories/api-key.repository.js';
 import { InvitationRepository } from './repositories/invitation.repository.js';
 import { MembershipRepository } from './repositories/membership.repository.js';
 import { OrganizationRepository } from './repositories/organization.repository.js';
@@ -37,7 +35,6 @@ export function createOrganizationsModule(
   const organizationRepository = new OrganizationRepository(client);
   const membershipRepository = new MembershipRepository(client);
   const invitationRepository = new InvitationRepository(client);
-  const apiKeyRepository = new ApiKeyRepository(client);
 
   const organizations = new OrganizationService({
     organizations: organizationRepository,
@@ -74,22 +71,10 @@ export function createOrganizationsModule(
     mailEncryptionKey: Buffer.from(env.MAIL_ENCRYPTION_KEY!, 'base64'),
   });
 
-  const apiKeys = new ApiKeyService({
-    apiKeys: apiKeyRepository,
-    memberships: membershipRepository,
-    organizations: organizationRepository,
-    unitOfWork,
-    audit: auth.audit,
-    clock: auth.clock,
-    logger,
-    keyPepper: env.API_KEY_PEPPER,
-  });
-
   const controller = new OrganizationsController({
     organizations,
     memberships,
     invitations,
-    apiKeys,
     cookie: {
       secure: env.AUTH_COOKIE_SECURE,
       domain: env.AUTH_COOKIE_DOMAIN,

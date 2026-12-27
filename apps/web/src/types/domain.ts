@@ -51,5 +51,3 @@ export type AuditResult = 'SUCCESS' | 'FAILURE';
 export type MembershipStatus = 'ACTIVE' | 'DISABLED';
 
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
-
-export type ApiKeyStatus = 'ACTIVE' | 'REVOKED';

@@ -6,17 +6,13 @@ import type { ActorContext, AuthContext } from '../../shared/types/actor-context
 import type {
   AcceptInvitationBody,
   AcceptInvitationWithTokenBody,
-  ApiKeyParams,
-  CreateApiKeyBody,
   CreateInvitationBody,
   InvitationParams,
   MembershipParams,
-  RotateApiKeyBody,
   UpdateMembershipBody,
   UpdateOrganizationBody,
 } from './organizations.schemas.js';
 import type { RequestMetadata } from './organizations.types.js';
-import type { ApiKeyService } from './services/api-key.service.js';
 import type { InvitationService } from './services/invitation.service.js';
 import type { MembershipService } from './services/membership.service.js';
 import type { OrganizationService } from './services/organization.service.js';
@@ -52,7 +48,6 @@ export interface OrganizationsControllerOptions {
   organizations: OrganizationService;
   memberships: MembershipService;
   invitations: InvitationService;
-  apiKeys: ApiKeyService;
   cookie: { secure: boolean; domain?: string };
 }
 
@@ -161,38 +156,5 @@ export class OrganizationsController {
     });
 
     res.status(200).json(singleResponse(accepted.body));
-  };
-
-  readonly listApiKeys: RequestHandler = async (req, res) => {
-    const apiKeys = await this.options.apiKeys.list(requireActor(req));
-    res.status(200).json(collectionResponse(apiKeys));
-  };
-
-  readonly createApiKey: RequestHandler = async (req, res) => {
-    const apiKey = await this.options.apiKeys.create(
-      requireActor(req),
-      req.body as CreateApiKeyBody,
-      requestMetadata(req),
-    );
-
-    res.status(201).json(singleResponse(apiKey));
-  };
-
-  readonly revokeApiKey: RequestHandler = async (req, res) => {
-    const { keyId } = req.params as ApiKeyParams;
-    await this.options.apiKeys.revoke(requireActor(req), keyId, requestMetadata(req));
-    res.status(204).send();
-  };
-
-  readonly rotateApiKey: RequestHandler = async (req, res) => {
-    const { keyId } = req.params as ApiKeyParams;
-    const rotated = await this.options.apiKeys.rotate(
-      requireActor(req),
-      keyId,
-      req.body as RotateApiKeyBody,
-      requestMetadata(req),
-    );
-
-    res.status(201).json(singleResponse(rotated));
   };
 }

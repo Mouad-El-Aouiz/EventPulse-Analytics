@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type {
-  ApiKey,
   AuditLog,
   Booth,
   BoothReservation,
@@ -326,26 +325,6 @@ export async function createImport(
       duplicateStrategy: 'SKIP',
       originalFilename: 'participants.csv',
       storageKey: unique('storage/imports'),
-      createdByUserId: input.createdByUserId,
-    },
-  });
-}
-
-export async function createApiKey(
-  client: PrismaClient,
-  input: {
-    organizationId: string;
-    createdByUserId: string;
-    scopes: string[];
-  },
-): Promise<ApiKey> {
-  return client.apiKey.create({
-    data: {
-      organizationId: input.organizationId,
-      name: unique('key'),
-      keyPrefix: unique('ep').slice(0, 16),
-      keyHash: randomUUID(),
-      scopes: input.scopes,
       createdByUserId: input.createdByUserId,
     },
   });

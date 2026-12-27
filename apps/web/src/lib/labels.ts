@@ -1,5 +1,4 @@
 import type {
-  ApiKeyStatus,
   AuditCategory,
   AuditResult,
   CheckInReason,
@@ -172,11 +171,6 @@ export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
   ACCEPTED: 'Acceptée',
   REVOKED: 'Révoquée',
   EXPIRED: 'Expirée',
-};
-
-export const API_KEY_STATUS_LABELS: Record<ApiKeyStatus, string> = {
-  ACTIVE: 'Active',
-  REVOKED: 'Révoquée',
 };
 
 export function getOptionLabel<T extends string>(

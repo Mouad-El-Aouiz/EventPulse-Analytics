@@ -370,12 +370,12 @@ Le client Prisma est un singleton créé dans `src/database/prisma.ts`. Le serve
 
 `GET /health` est un contrôle HTTP simple permettant de vérifier que le processus répond. Ce n'est pas un contrôle avancé de disponibilité des dépendances externes.
 
-`GET /health/ready` expose un signal opérationnel non sensible. Il répond `200` avec `status: "degraded"` et `checks.passwordResetEmail = { provider: "none", deliveryEnabled: false, reason: "no_provider_configured", intentionalNoOpInDevelopment }`. Le processus reste prêt à servir le trafic : l'absence de fournisseur mail est une limite fonctionnelle connue, pas une indisponibilité HTTP. Au démarrage, le serveur journalise également un avertissement structuré `Password reset email delivery is disabled`. Aucun secret, email ou jeton n'est exposé.
+`GET /health/ready` expose un signal opérationnel non sensible. L'état `checks.passwordResetEmail` concerne exclusivement la réinitialisation du mot de passe : cette livraison reste désactivée en V1, même lorsque Resend est configuré pour les invitations. Le processus reste prêt à servir le trafic ; cette limite fonctionnelle n'est pas une indisponibilité HTTP. Aucun secret, email ou jeton n'est exposé.
 
 Le préfixe `/api/v1` expose les modules suivants :
 
 - `/auth` : authentification, sessions et réinitialisation du mot de passe.
-- `/organizations` et `/invitations` : organisations, membres, invitations et gestion des clés API.
+- `/organizations` et `/invitations` : organisations, membres et invitations (création, renvoi, révocation et acceptation). La gestion administrative des clés API n'est pas exposée dans les routes V1.
 - `/events` : événements, responsables et types de billets.
 - `/participants` : participants, fusion et gestion des données personnelles.
 - `/registrations` : inscriptions et confirmations.
@@ -396,7 +396,7 @@ Les routes métier sont protégées selon les règles d'authentification, de per
 - **Refresh token** : valeur opaque de 256 bits, stockée uniquement sous forme hachée avec `REFRESH_TOKEN_PEPPER`, transportée exclusivement par le cookie `ep_rt` (`HttpOnly`, `Secure` en production, `SameSite=Strict`, `Path=/api/v1/auth`). Chaque rafraîchissement effectue une rotation ; la réutilisation d'un jeton déjà tourné révoque toute la famille de sessions.
 - **Sessions** : expiration glissante de 7 jours dans la limite absolue de 30 jours (`sessions.absolute_expires_at`). Le nombre de sessions actives est plafonné ; les plus anciennes sont révoquées. `sessions.organization_id` reste nullable pour compatibilité transitoire : toute session persistée avec une organisation nulle est rejetée et sa famille est révoquée au refresh ; l'authentification Bearer et optionnelle la rejette aussi. Aucune migration `NOT NULL` n'est introduite avant l'analyse du module Organizations.
 - **Organisation active** : `organizationId` est optionnel au login. Une seule appartenance active est sélectionnée automatiquement ; plusieurs appartenances sans choix explicite renvoient `409 AUTH_ORGANIZATION_REQUIRED`, et l'absence d'appartenance renvoie `403 AUTH_NO_ACTIVE_MEMBERSHIP`. `switch-organization` vérifie l'appartenance côté serveur et effectue une rotation des jetons.
-- **Réinitialisation** : jeton de 256 bits valable 30 minutes, à usage unique, stocké haché. Une nouvelle demande acceptée invalide les jetons précédents non utilisés ; une demande refusée par le quota par compte ne touche à aucun jeton. Un reset réussi révoque toutes les sessions. `MailPort` transporte le lien ; `NullMailPort` échoue explicitement en production avant toute création de jeton, au lieu de simuler un envoi. La réponse publique reste toujours `204` et ne garantit pas la livraison. Un plancher de latence de 250 ms (configurable dans les tests) réduit les écarts entre compte actif, inconnu, désactivé et requête throttlée ; il ne garantit pas une égalité temporelle absolue.
+- **Réinitialisation** : jeton de 256 bits valable 30 minutes, à usage unique, stocké haché. Une nouvelle demande acceptée invalide les jetons précédents non utilisés ; une demande refusée par le quota par compte ne touche à aucun jeton. Un reset réussi révoque toutes les sessions. Le parcours de jeton existe, mais l'envoi du lien par email reste désactivé en V1 : `sendPasswordReset()` renvoie explicitement une erreur de livraison indisponible, y compris lorsque Resend est configuré pour les invitations. La réponse publique reste générique (`204`) et ne garantit pas la livraison. Un plancher de latence de 250 ms (configurable dans les tests) réduit les écarts entre compte actif, inconnu, désactivé et requête throttlée ; il ne garantit pas une égalité temporelle absolue.
 - **Rate limiting et verrouillage** : compteurs Redis atomiques et progressifs — login `10` tentatives par 15 minutes par IP et compte, forgot `5` par heure et par IP et `5` par heure par compte, refresh `60` par heure par session, routes authentifiées `300` par minute et par utilisateur. Après `5` échecs, le verrouillage croît de 60 secondes jusqu'à 24 heures. Le verrouillage de connexion est désormais limité au couple **compte + IP** : un attaquant qui connaît un email ne peut pas verrouiller durablement le compte depuis une autre IP, sans supprimer la protection progressive ni le quota par IP+compte. En production, une indisponibilité Redis produit `503 AUTH_REDIS_UNAVAILABLE` au lieu d'un contournement silencieux.
 - **Refresh concurrent** : la protection contre le rejeu est conservée. Deux refresh simultanés avec le même jeton produisent au plus un succès ; le perdant révoque toute la famille, y compris le jeton gagnant. Ce comportement est volontairement sûr et peut surprendre un client multi-onglets ; le frontend devra utiliser un rafraîchissement single-flight. Aucun assouplissement de la détection de rejeu n'est effectué côté backend.
 - **Audit** : les connexions réussies, échecs, révocations, changements d'organisation et resets sont journalisés via `AuditPort`. Les échecs anonymes ne sont audités que lorsque l'organisation est identifiée de façon fiable. Les écritures d'arrière-plan sont attendues avec un timeout borné lors de l'arrêt gracieux ; un timeout ou un échec est journalisé sans secret. L'audit reste best-effort en cas d'arrêt brutal ou de panne durable de la base ; il n'existe ni Outbox ni tenant système.
@@ -450,7 +450,7 @@ Le processus n'appelle pas `process.exit()` lors d'un arrêt normal ; il se term
 - Gestion des sessions et changement d'organisation active.
 - RBAC à cinq rôles : OWNER, ADMIN, EVENT_MANAGER, ANALYST et VIEWER.
 - Isolation multi-tenant et autorisations au niveau des ressources.
-- Invitations, gestion des membres et administration des clés API.
+- Invitations et gestion des membres. Les clés API sont conservées dans le schéma pour une éventuelle V2, mais leur administration n'est pas exposée dans les routes V1.
 - Journalisation d'audit et protections HTTP.
 
 **Gestion événementielle**
@@ -485,8 +485,9 @@ Le processus n'appelle pas `process.exit()` lors d'un arrêt normal ; il se term
 
 Les éléments suivants ne sont pas implémentés ou ne sont pas finalisés dans cette version :
 
-- Ingestion machine externe et authentification des requêtes par `X-API-Key` : les clés API restent disponibles pour leur gestion administrative, mais aucun endpoint d'ingestion machine n'est exposé.
-- Envoi réel d'emails : le fournisseur mail est volontairement désactivé.
+- Gestion administrative des clés API, authentification machine `X-API-Key` et ingestion machine : non exposées dans les routes V1 ; réservées à la V2.
+- Livraison des invitations : activée via Resend lorsque `RESEND_API_KEY`, `MAIL_FROM` et `WEB_APP_URL` sont tous configurés.
+- Livraison des emails de réinitialisation du mot de passe : désactivée en V1, même si Resend est configuré pour les invitations.
 - Notifications temps réel via Socket.IO.
 - Documentation OpenAPI exécutable.
 - Pipeline CI/CD automatisé.

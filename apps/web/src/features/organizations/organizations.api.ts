@@ -1,16 +1,12 @@
 import { apiClient, type ApiRequestOptions } from '@/lib/api/client';
 import type { ApiCollectionResponse, ApiResponse } from '@/lib/api/types';
 import type {
-  ApiKeyCreatePayload,
-  ApiKeyView,
-  CreatedApiKeyView,
   InvitationCreatePayload,
   InvitationView,
   MembershipUpdatePayload,
   MembershipView,
   OrganizationUpdatePayload,
   OrganizationView,
-  RotatedApiKeyView,
 } from './organizations.types';
 
 interface OrganizationsApiClient {
@@ -26,10 +22,6 @@ export interface OrganizationsApi {
   listInvitations: (signal?: AbortSignal) => Promise<InvitationView[]>;
   createInvitation: (payload: InvitationCreatePayload) => Promise<InvitationView>;
   revokeInvitation: (invitationId: string) => Promise<void>;
-  listApiKeys: (signal?: AbortSignal) => Promise<ApiKeyView[]>;
-  createApiKey: (payload: ApiKeyCreatePayload) => Promise<CreatedApiKeyView>;
-  revokeApiKey: (keyId: string) => Promise<void>;
-  rotateApiKey: (keyId: string) => Promise<RotatedApiKeyView>;
   resendInvitation: (invitationId: string) => Promise<InvitationView>;
 }
 
@@ -103,35 +95,6 @@ export function createOrganizationsApi(
     async resendInvitation(invitationId) {
       const response = await client.request<ApiResponse<InvitationView>>(
         `/organizations/current/invitations/${invitationId}/resend`,
-        { method: 'POST', body: {} },
-      );
-
-      return response.data;
-    },
-    async listApiKeys(signal) {
-      const response = await client.request<ApiCollectionResponse<ApiKeyView>>(
-        '/organizations/current/api-keys',
-        { signal },
-      );
-
-      return response.data;
-    },
-    async createApiKey(payload) {
-      const response = await client.request<ApiResponse<CreatedApiKeyView>>(
-        '/organizations/current/api-keys',
-        { method: 'POST', body: payload },
-      );
-
-      return response.data;
-    },
-    async revokeApiKey(keyId) {
-      await client.request<void>(`/organizations/current/api-keys/${keyId}/revoke`, {
-        method: 'POST',
-      });
-    },
-    async rotateApiKey(keyId) {
-      const response = await client.request<ApiResponse<RotatedApiKeyView>>(
-        `/organizations/current/api-keys/${keyId}/rotate`,
         { method: 'POST', body: {} },
       );
 

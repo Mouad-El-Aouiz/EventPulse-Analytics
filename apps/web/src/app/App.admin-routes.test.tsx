@@ -14,9 +14,6 @@ vi.mock('@/features/admin/pages/admin-members-page', () => ({
 vi.mock('@/features/admin/pages/admin-settings-page', () => ({
   AdminSettingsPage: () => <div>paramètres de l’organisation</div>,
 }));
-vi.mock('@/features/admin/pages/admin-api-keys-page', () => ({
-  AdminApiKeysPage: () => <div>clés d’api</div>,
-}));
 vi.mock('@/features/admin/pages/admin-audit-page', () => ({
   AdminAuditPage: () => <div>journal d’audit</div>,
 }));
@@ -73,9 +70,9 @@ describe('administration routes', () => {
   it('hides admin pages from a viewer', async () => {
     authenticate('VIEWER');
 
-    renderRoute('/admin/api-keys');
+    renderRoute('/admin/members');
 
     expect(await screen.findByText('Accès non autorisé')).toBeTruthy();
-    expect(screen.queryByText('clés d’api')).toBeNull();
+    expect(screen.queryByText('administration des membres')).toBeNull();
   });
 });

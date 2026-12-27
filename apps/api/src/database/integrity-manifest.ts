@@ -106,7 +106,6 @@ export const ALL_TABLES: string[] = [
   'memberships',
   'invitations',
   'invitation_mail_outbox',
-  'api_keys',
   'events',
   'tickets',
   'participants',
@@ -129,7 +128,6 @@ export const MUTABLE_TABLES: string[] = ALL_TABLES.filter(
 );
 
 export const UPDATED_AT_TABLES: string[] = [
-  'api_keys',
   'booth_reservations',
   'booths',
   'events',
@@ -281,11 +279,6 @@ export const TRIGRAM_INDEXES: TrigramIndex[] = [
 ];
 
 export const CHECK_CONSTRAINTS: CheckConstraint[] = [
-  {
-    name: 'api_keys_scopes_chk',
-    table: 'api_keys',
-    definition: "CHECK ((scopes <@ ARRAY['ingestion:write'::text]))",
-  },
   {
     name: 'audit_logs_metadata_size_chk',
     table: 'audit_logs',
@@ -739,9 +732,7 @@ export const TRIGGERS: TriggerDefinition[] = [
   ),
 ];
 
-export const REQUIRED_NOT_NULL_COLUMNS: Array<{ table: string; column: string }> = [
-  { table: 'api_keys', column: 'scopes' },
-];
+export const REQUIRED_NOT_NULL_COLUMNS: Array<{ table: string; column: string }> = [];
 
 export const PROTECTED_OBJECTS: ProtectedObjects = {
   tables: new Set<string>([...ALL_TABLES, '_prisma_migrations']),

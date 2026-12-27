@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ApiRequestOptions } from '@/lib/api/client';
 import { createOrganizationsApi } from './organizations.api';
 import type {
-  ApiKeyView,
-  CreatedApiKeyView,
   InvitationView,
   MembershipView,
   OrganizationView,
-  RotatedApiKeyView,
 } from './organizations.types';
 
 const ORGANIZATION: OrganizationView = {
@@ -46,26 +43,6 @@ const INVITATION: InvitationView = {
   mailStatus: 'PENDING',
 };
 
-const API_KEY: ApiKeyView = {
-  id: '44444444-4444-4444-8444-444444444444',
-  name: 'Ingestion',
-  keyPrefix: 'epk_abcdef',
-  scopes: ['ingestion:write'],
-  status: 'ACTIVE',
-  lastUsedAt: null,
-  expiresAt: null,
-  revokedAt: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
-const CREATED_KEY: CreatedApiKeyView = { ...API_KEY, secret: 'epk_abcdef_secret' };
-const ROTATED_KEY: RotatedApiKeyView = {
-  ...API_KEY,
-  id: '55555555-5555-4555-8555-555555555555',
-  secret: 'epk_123456_secret',
-  replacedKeyId: API_KEY.id,
-};
-
 interface RecordedCall {
   path: string;
   options: ApiRequestOptions | undefined;
@@ -89,16 +66,6 @@ function createRecordingApi() {
         return options?.method === 'POST'
           ? ({ data: INVITATION } as unknown as T)
           : ({ data: [INVITATION] } as unknown as T);
-      }
-
-      if (path === '/organizations/current/api-keys') {
-        return options?.method === 'POST'
-          ? ({ data: CREATED_KEY } as unknown as T)
-          : ({ data: [API_KEY] } as unknown as T);
-      }
-
-      if (path.endsWith('/rotate')) {
-        return { data: ROTATED_KEY } as unknown as T;
       }
 
       if (path.includes('/members/')) {
@@ -174,37 +141,6 @@ describe('organizations administration API contracts', () => {
     expect(calls[2]).toEqual({
       path: `/organizations/current/invitations/${INVITATION.id}`,
       options: { method: 'DELETE' },
-    });
-  });
-
-  it('lists, creates, revokes and rotates API keys', async () => {
-    const { api, calls } = createRecordingApi();
-
-    await expect(api.listApiKeys()).resolves.toEqual([API_KEY]);
-    await expect(
-      api.createApiKey({ name: 'Ingestion', scopes: ['ingestion:write'] }),
-    ).resolves.toEqual(CREATED_KEY);
-    await expect(api.revokeApiKey(API_KEY.id)).resolves.toBeUndefined();
-    await expect(api.rotateApiKey(API_KEY.id)).resolves.toEqual(ROTATED_KEY);
-
-    expect(calls[0]).toEqual({
-      path: '/organizations/current/api-keys',
-      options: { signal: undefined },
-    });
-    expect(calls[1]).toEqual({
-      path: '/organizations/current/api-keys',
-      options: {
-        method: 'POST',
-        body: { name: 'Ingestion', scopes: ['ingestion:write'] },
-      },
-    });
-    expect(calls[2]).toEqual({
-      path: `/organizations/current/api-keys/${API_KEY.id}/revoke`,
-      options: { method: 'POST' },
-    });
-    expect(calls[3]).toEqual({
-      path: `/organizations/current/api-keys/${API_KEY.id}/rotate`,
-      options: { method: 'POST', body: {} },
     });
   });
 });

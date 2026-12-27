@@ -14,10 +14,6 @@ const ADMIN_ERROR_MESSAGES: Record<string, string> = {
   INVITATION_NOT_PENDING: 'Seule une invitation en attente peut être révoquée.',
   INVITATION_DELIVERY_FAILED:
     'L’email d’invitation n’a pas pu être délivré. L’invitation a été annulée, réessayez.',
-  API_KEY_NOT_FOUND: 'Cette clé d’API est introuvable.',
-  API_KEY_SCOPES_INVALID: 'Les scopes de la clé d’API sont invalides.',
-  API_KEY_EXPIRY_INVALID: 'La date d’expiration de la clé d’API est invalide ou passée.',
-  API_KEY_NOT_ACTIVE: 'Seule une clé d’API active et non expirée peut être renouvelée.',
   AUDIT_LOG_NOT_FOUND: 'Cette entrée du journal d’audit est introuvable.',
   INVITATION_MAIL_NOT_FAILED:
     'Cette invitation ne nécessite pas de renvoi : son email n’est pas en échec.',

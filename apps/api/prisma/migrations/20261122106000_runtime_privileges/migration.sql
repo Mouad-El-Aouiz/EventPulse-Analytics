@@ -33,7 +33,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "organizations",
   "memberships",
   "invitations",
-  "api_keys",
   "events",
   "tickets",
   "participants",

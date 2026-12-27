@@ -164,7 +164,11 @@ Configurer les variables suivantes dans le service API :
 | `REFRESH_TOKEN_PEPPER` | Secret aléatoire |
 | `PASSWORD_RESET_TOKEN_PEPPER` | Secret aléatoire |
 | `INVITATION_TOKEN_PEPPER` | Secret aléatoire |
-| `API_KEY_PEPPER` | Secret aléatoire |
+| `API_KEY_PEPPER` | Secret aléatoire (requis par la validation de configuration, même si les routes API Keys ne sont pas exposées en V1) |
+| `MAIL_ENCRYPTION_KEY` | Clé aléatoire Base64 de 32 octets, conservée durablement pour déchiffrer les jetons d'invitation stockés |
+| `RESEND_API_KEY` | Clé API Resend |
+| `MAIL_FROM` | Adresse expéditeur autorisée par Resend, par exemple `onboarding@resend.dev` pour le domaine de test |
+| `WEB_APP_URL` | `https://eventpulseweb-production.up.railway.app` |
 | `CORS_ALLOWED_ORIGINS` | `https://eventpulseweb-production.up.railway.app` |
 | `AUTH_COOKIE_SECURE` | `true` |
 | `AUTH_RATE_LIMIT_FAIL_CLOSED` | `true` |
@@ -172,11 +176,14 @@ Configurer les variables suivantes dans le service API :
 | `WORKER_ROLE` | `all` |
 | `WORKER_IMPORTS_CONCURRENCY` | `1` |
 | `WORKER_EXPORTS_CONCURRENCY` | `1` |
+| `WORKER_INVITATIONS_CONCURRENCY` | `1` |
 | `WORKER_MAINTENANCE_CONCURRENCY` | `1` |
 | `STORAGE_ROOT` | `/tmp/eventpulse-storage` |
 | `LOG_LEVEL` | `info` |
 
-Les cinq secrets doivent être générés indépendamment et ne doivent jamais être commis dans Git.
+Les secrets doivent être générés indépendamment et ne doivent jamais être commis dans Git. `MAIL_ENCRYPTION_KEY` doit être une clé Base64 décodant en exactement 32 octets. Ne pas la régénérer après l'enregistrement d'invitations chiffrées : les jetons déjà stockés ne seraient plus déchiffrables. Les trois variables `RESEND_API_KEY`, `MAIL_FROM` et `WEB_APP_URL` doivent être définies ensemble ou laissées toutes les trois absentes. En production, `WEB_APP_URL` doit utiliser HTTPS.
+
+La configuration Resend décrite ici sert à l'envoi des invitations. Elle ne rend pas disponible l'envoi des emails de réinitialisation du mot de passe, qui reste désactivé en V1. Avec `onboarding@resend.dev`, les destinataires sont limités par Resend à l'adresse associée au compte Resend ; l'envoi à d'autres destinataires nécessite un domaine vérifié.
 
 Les URLs Neon et Upstash ne doivent jamais être publiées dans la documentation.
 
@@ -245,7 +252,8 @@ Vérifier les logs API et workers lorsqu'une opération asynchrone est exécuté
 
 - Les données de démonstration sont synthétiques.
 - Les fichiers stockés sous `/tmp/eventpulse-storage` sont temporaires et ne sont pas persistants.
-- L'envoi réel des emails de réinitialisation de mot de passe n'est pas configuré.
+- Les emails d'invitation sont envoyés via Resend lorsque les trois variables de configuration sont présentes. Avec `onboarding@resend.dev`, l'envoi est limité par Resend à l'adresse associée au compte ; un domaine vérifié est nécessaire pour envoyer à d'autres destinataires.
+- Les emails de réinitialisation du mot de passe restent désactivés en V1.
 - Le compte de démonstration OWNER est préconfiguré et testé.
 - La réinitialisation automatique périodique des données n'est pas implémentée. Une intervention manuelle peut être nécessaire pour restaurer les données de démonstration.
 - Ce déploiement est destiné à une démonstration de portfolio, pas à une exploitation commerciale en production.

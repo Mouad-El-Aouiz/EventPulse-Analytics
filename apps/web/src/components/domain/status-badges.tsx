@@ -1,6 +1,5 @@
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import {
-  API_KEY_STATUS_LABELS,
   AUDIT_RESULT_LABELS,
   CHECK_IN_STATUS_LABELS,
   EVENT_STATUS_LABELS,
@@ -13,7 +12,6 @@ import {
   TRANSACTION_STATUS_LABELS,
 } from '@/lib/labels';
 import type {
-  ApiKeyStatus,
   AuditResult,
   CheckInStatus,
   EventStatus,
@@ -126,11 +124,5 @@ export function InvitationStatusBadge({ status }: { status: InvitationStatus }) 
 export function AuditResultBadge({ result }: { result: AuditResult }) {
   return (
     <Badge tone={result === 'SUCCESS' ? 'success' : 'danger'}>{AUDIT_RESULT_LABELS[result]}</Badge>
-  );
-}
-
-export function ApiKeyStatusBadge({ status }: { status: ApiKeyStatus }) {
-  return (
-    <Badge tone={status === 'ACTIVE' ? 'success' : 'muted'}>{API_KEY_STATUS_LABELS[status]}</Badge>
   );
 }

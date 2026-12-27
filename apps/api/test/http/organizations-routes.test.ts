@@ -9,7 +9,6 @@ import {
   createInvitationsAcceptRouter,
   createOrganizationsRouter,
 } from '../../src/modules/organizations/organizations.routes.js';
-import type { ApiKeyService } from '../../src/modules/organizations/services/api-key.service.js';
 import type { InvitationService } from '../../src/modules/organizations/services/invitation.service.js';
 import type { MembershipService } from '../../src/modules/organizations/services/membership.service.js';
 import type { OrganizationService } from '../../src/modules/organizations/services/organization.service.js';
@@ -56,12 +55,6 @@ function createServices() {
         role: 'ANALYST',
       }),
     },
-    apiKeys: {
-      list: vi.fn().mockResolvedValue([]),
-      create: vi.fn().mockResolvedValue({ id: 'key', secret: 'epk_prefix_secret' }),
-      revoke: vi.fn().mockResolvedValue(undefined),
-      rotate: vi.fn().mockResolvedValue({ id: 'key-2', secret: 'epk_new_secret' }),
-    },
   };
 }
 
@@ -70,7 +63,6 @@ function createApp(services: ReturnType<typeof createServices>): Express {
     organizations: services.organizations as unknown as OrganizationService,
     memberships: services.memberships as unknown as MembershipService,
     invitations: services.invitations as unknown as InvitationService,
-    apiKeys: services.apiKeys as unknown as ApiKeyService,
     cookie: { secure: false },
   });
 
@@ -230,34 +222,4 @@ describe('organizations HTTP routes', () => {
     expect(response.status).toBe(400);
     expect(services.invitations.acceptWithToken).not.toHaveBeenCalled();
   });
-
-  it('does not expose API key routes in V1', async () => {
-    const responses = await Promise.all([
-      request(app)
-        .get('/api/v1/organizations/current/api-keys')
-        .set('x-test-role', 'ADMIN'),
-      request(app)
-        .post('/api/v1/organizations/current/api-keys')
-        .set('x-test-role', 'ADMIN')
-        .send({ name: 'Key' }),
-      request(app)
-        .post(`/api/v1/organizations/current/api-keys/${AUTH.sessionId}/revoke`)
-        .set('x-test-role', 'ADMIN'),
-      request(app)
-        .post(`/api/v1/organizations/current/api-keys/${AUTH.sessionId}/rotate`)
-        .set('x-test-role', 'ADMIN')
-        .send({}),
-    ]);
-
-    expect(responses.map((response) => response.status)).toEqual([
-      404, 404, 404, 404,
-    ]);
-
-    expect(services.apiKeys.list).not.toHaveBeenCalled();
-    expect(services.apiKeys.create).not.toHaveBeenCalled();
-    expect(services.apiKeys.revoke).not.toHaveBeenCalled();
-    expect(services.apiKeys.rotate).not.toHaveBeenCalled();
-  });
-
-
 });

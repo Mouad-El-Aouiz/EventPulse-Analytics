@@ -1,4 +1,4 @@
-import type { ApiKeyStatus, InvitationStatus, MembershipStatus, Role } from '@/types/domain';
+import type { InvitationStatus, MembershipStatus, Role } from '@/types/domain';
 
 export interface OrganizationView {
   id: string;
@@ -36,26 +36,6 @@ export interface InvitationView {
   mailStatus: InvitationMailStatus | null;
 }
 
-export interface ApiKeyView {
-  id: string;
-  name: string;
-  keyPrefix: string;
-  scopes: string[];
-  status: ApiKeyStatus;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-}
-
-export interface CreatedApiKeyView extends ApiKeyView {
-  secret: string;
-}
-
-export interface RotatedApiKeyView extends CreatedApiKeyView {
-  replacedKeyId: string;
-}
-
 export interface OrganizationUpdatePayload {
   name?: string;
   slug?: string;
@@ -72,12 +52,6 @@ export interface MembershipUpdatePayload {
 export interface InvitationCreatePayload {
   email: string;
   role: Role;
-}
-
-export interface ApiKeyCreatePayload {
-  name: string;
-  scopes: ['ingestion:write'];
-  expiresAt?: string;
 }
 
 export type InvitationMailStatus = 'PENDING' | 'SENT' | 'FAILED';

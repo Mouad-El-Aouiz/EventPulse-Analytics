@@ -17,9 +17,6 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER "trg_touch_updated_at" BEFORE UPDATE ON "api_keys"
-  FOR EACH ROW EXECUTE FUNCTION "set_updated_at_if_unchanged"();
-
 CREATE TRIGGER "trg_touch_updated_at" BEFORE UPDATE ON "booth_reservations"
   FOR EACH ROW EXECUTE FUNCTION "set_updated_at_if_unchanged"();
 

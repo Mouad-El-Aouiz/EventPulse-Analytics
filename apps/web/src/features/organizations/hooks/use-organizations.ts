@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { organizationsApi, type OrganizationsApi } from '../organizations.api';
 import type {
-  ApiKeyCreatePayload,
   InvitationCreatePayload,
   MembershipUpdatePayload,
   OrganizationUpdatePayload,
@@ -40,18 +39,6 @@ export function useInvitationsQuery(
   return useQuery({
     queryKey: organizationKeys.invitations(organizationId),
     queryFn: ({ signal }) => api.listInvitations(signal),
-    enabled: organizationId.length > 0 && enabled,
-  });
-}
-
-export function useApiKeysQuery(
-  organizationId: string,
-  enabled: boolean,
-  api: OrganizationsApi = organizationsApi,
-) {
-  return useQuery({
-    queryKey: organizationKeys.apiKeys(organizationId),
-    queryFn: ({ signal }) => api.listApiKeys(signal),
     enabled: organizationId.length > 0 && enabled,
   });
 }
@@ -133,48 +120,6 @@ export function useRevokeInvitationMutation(
       await queryClient.invalidateQueries({
         queryKey: organizationKeys.invitations(organizationId),
       });
-    },
-  });
-}
-
-export function useCreateApiKeyMutation(
-  organizationId: string,
-  api: OrganizationsApi = organizationsApi,
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (payload: ApiKeyCreatePayload) => api.createApiKey(payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: organizationKeys.apiKeys(organizationId) });
-    },
-  });
-}
-
-export function useRevokeApiKeyMutation(
-  organizationId: string,
-  api: OrganizationsApi = organizationsApi,
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (keyId: string) => api.revokeApiKey(keyId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: organizationKeys.apiKeys(organizationId) });
-    },
-  });
-}
-
-export function useRotateApiKeyMutation(
-  organizationId: string,
-  api: OrganizationsApi = organizationsApi,
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (keyId: string) => api.rotateApiKey(keyId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: organizationKeys.apiKeys(organizationId) });
     },
   });
 }

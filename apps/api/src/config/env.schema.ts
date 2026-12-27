@@ -12,7 +12,6 @@ const DEVELOPMENT_JWT_SECRET = 'development-only-jwt-secret-change-before-produc
 const DEVELOPMENT_REFRESH_PEPPER = 'development-only-refresh-pepper-change-before-production';
 const DEVELOPMENT_RESET_PEPPER = 'development-only-reset-pepper-change-before-production';
 const DEVELOPMENT_INVITATION_PEPPER = 'development-only-invitation-pepper-change-before-production';
-const DEVELOPMENT_API_KEY_PEPPER = 'development-only-api-key-pepper-change-before-production';
 const DEVELOPMENT_MAIL_ENCRYPTION_KEY = 'BYfQOHPuI6FBEn6ITMFmHoWQqXoDcA4Y05gH382bXWA=';
 const DEVELOPMENT_CORS_ORIGINS = 'http://localhost:5173';
 
@@ -109,7 +108,7 @@ export const envSchema = z
     REFRESH_TOKEN_PEPPER: secretSchema,
     PASSWORD_RESET_TOKEN_PEPPER: secretSchema,
     INVITATION_TOKEN_PEPPER: secretSchema,
-    API_KEY_PEPPER: secretSchema,
+
 
     REFRESH_SLIDING_TTL_SECONDS: z.coerce
       .number()
@@ -252,7 +251,6 @@ export const envSchema = z
         'REFRESH_TOKEN_PEPPER',
         'PASSWORD_RESET_TOKEN_PEPPER',
         'INVITATION_TOKEN_PEPPER',
-        'API_KEY_PEPPER',
       ] as const;
 
       for (const name of requiredSecrets) {
@@ -269,8 +267,7 @@ export const envSchema = z
         value.JWT_ACCESS_SECRET === DEVELOPMENT_JWT_SECRET ||
         value.REFRESH_TOKEN_PEPPER === DEVELOPMENT_REFRESH_PEPPER ||
         value.PASSWORD_RESET_TOKEN_PEPPER === DEVELOPMENT_RESET_PEPPER ||
-        value.INVITATION_TOKEN_PEPPER === DEVELOPMENT_INVITATION_PEPPER ||
-        value.API_KEY_PEPPER === DEVELOPMENT_API_KEY_PEPPER
+        value.INVITATION_TOKEN_PEPPER === DEVELOPMENT_INVITATION_PEPPER
       ) {
         ctx.addIssue({
           code: 'custom',
@@ -435,7 +432,6 @@ export const envSchema = z
         value.PASSWORD_RESET_TOKEN_PEPPER ?? DEVELOPMENT_RESET_PEPPER,
       INVITATION_TOKEN_PEPPER:
         value.INVITATION_TOKEN_PEPPER ?? DEVELOPMENT_INVITATION_PEPPER,
-      API_KEY_PEPPER: value.API_KEY_PEPPER ?? DEVELOPMENT_API_KEY_PEPPER,
       MAIL_ENCRYPTION_KEY:
         value.MAIL_ENCRYPTION_KEY ?? DEVELOPMENT_MAIL_ENCRYPTION_KEY,
       CORS_ALLOWED_ORIGINS: value.CORS_ALLOWED_ORIGINS ?? DEVELOPMENT_CORS_ORIGINS,

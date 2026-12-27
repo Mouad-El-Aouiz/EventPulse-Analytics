@@ -1,7 +1,5 @@
 import type { Role } from '@/types/domain';
 import type {
-  ApiKeyCreatePayload,
-  ApiKeyView,
   InvitationCreatePayload,
   OrganizationUpdatePayload,
   OrganizationView,
@@ -14,8 +12,6 @@ const MAX_EMAIL_LENGTH = 320;
 const MAX_ACTION_TYPE_LENGTH = 80;
 const MAX_RESOURCE_TYPE_LENGTH = 50;
 const MAX_RESOURCE_ID_LENGTH = 200;
-
-export const API_KEY_SCOPE = 'ingestion:write' as const;
 
 export interface OrganizationSettingsDraft {
   name: string;
@@ -138,54 +134,6 @@ export function buildInvitationPayload(
     payload: Object.keys(errors).length === 0 ? { email, role: values.role } : null,
     errors,
   };
-}
-
-export function buildApiKeyCreatePayload(
-  values: { name: string; expiresAtLocal: string },
-  now: Date = new Date(),
-): {
-  payload: ApiKeyCreatePayload | null;
-  errors: { name?: string; expiresAt?: string };
-} {
-  const errors: { name?: string; expiresAt?: string } = {};
-  const name = values.name.trim();
-  const expiresAtLocal = values.expiresAtLocal.trim();
-
-  if (name.length === 0) {
-    errors.name = 'Le nom est obligatoire.';
-  } else if (name.length > 100) {
-    errors.name = 'Le nom ne peut pas dépasser 100 caractères.';
-  }
-
-  let expiresAt: string | undefined;
-
-  if (expiresAtLocal.length > 0) {
-    const parsed = new Date(expiresAtLocal);
-
-    if (Number.isNaN(parsed.getTime())) {
-      errors.expiresAt = 'Indiquez une date d’expiration valide.';
-    } else if (parsed.getTime() <= now.getTime()) {
-      errors.expiresAt = 'La date d’expiration doit être future.';
-    } else {
-      expiresAt = parsed.toISOString();
-    }
-  }
-
-  return {
-    payload:
-      Object.keys(errors).length === 0
-        ? {
-            name,
-            scopes: [API_KEY_SCOPE],
-            ...(expiresAt === undefined ? {} : { expiresAt }),
-          }
-        : null,
-    errors,
-  };
-}
-
-export function isApiKeyExpired(key: ApiKeyView, now: Date = new Date()): boolean {
-  return key.expiresAt !== null && new Date(key.expiresAt).getTime() <= now.getTime();
 }
 
 export function validateAuditTextFilters(filters: {

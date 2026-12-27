@@ -38,7 +38,6 @@ describe('env loader', () => {
       REFRESH_TOKEN_PEPPER: 'development-only-refresh-pepper-change-before-production',
       PASSWORD_RESET_TOKEN_PEPPER: 'development-only-reset-pepper-change-before-production',
       INVITATION_TOKEN_PEPPER: 'development-only-invitation-pepper-change-before-production',
-      API_KEY_PEPPER: 'development-only-api-key-pepper-change-before-production',
       REFRESH_SLIDING_TTL_SECONDS: 604_800,
       SESSION_ABSOLUTE_TTL_SECONDS: 2_592_000,
       PASSWORD_RESET_TTL_SECONDS: 1_800,

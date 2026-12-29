@@ -390,20 +390,20 @@ describe('imports access control', () => {
 });
 
 describe('import upload validation', () => {
-  it('rejects XLSX and non-multipart payloads with 415', async () => {
-    const xlsx = await upload(
+  it('rejects unsupported file extensions and non-multipart payloads with 415', async () => {
+    const unsupportedExtension = await upload(
       '/api/v1/imports',
       owner.token,
       { type: 'PARTICIPANTS' },
       'not a csv',
       {
-        filename: 'participants.xlsx',
-        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        filename: 'participants.txt',
+        contentType: 'text/csv',
       },
     );
 
-    expect(xlsx.status).toBe(415);
-    expect(xlsx.body.code).toBe('IMP_UNSUPPORTED_FORMAT');
+    expect(unsupportedExtension.status).toBe(415);
+    expect(unsupportedExtension.body.code).toBe('IMP_UNSUPPORTED_FORMAT');
 
     const json = await request(app)
       .post('/api/v1/imports')

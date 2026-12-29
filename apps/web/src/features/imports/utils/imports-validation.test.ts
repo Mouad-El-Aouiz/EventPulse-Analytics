@@ -62,12 +62,6 @@ describe('import selection validation', () => {
     });
 
     expect(
-      buildImportSelection(draft({ file: csvFile('data.xlsx') }), {
-        isEventManager: false,
-      }).error,
-    ).toBe('Seuls les fichiers CSV sont acceptés. Les fichiers Excel ne sont pas pris en charge.');
-
-    expect(
       buildImportSelection(draft({ file: new File([''], 'empty.csv') }), {
         isEventManager: false,
       }).error,

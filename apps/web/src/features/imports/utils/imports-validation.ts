@@ -23,10 +23,6 @@ export function validateCsvFile(file: File | null): string | null {
     return 'Sélectionnez un fichier CSV à importer.';
   }
 
-  if (file.name.toLowerCase().endsWith('.xlsx') || file.name.toLowerCase().endsWith('.xls')) {
-    return 'Seuls les fichiers CSV sont acceptés. Les fichiers Excel ne sont pas pris en charge.';
-  }
-
   if (!isCsvFile(file)) {
     return 'Le fichier doit avoir l’extension .csv.';
   }

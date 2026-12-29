@@ -165,7 +165,6 @@ enum ImportType {
 
 enum ImportFormat {
   CSV
-  XLSX
 
   @@map("import_format")
 }

@@ -1,10 +1,9 @@
 import type { DuplicateStrategy, ImportStatus, ImportType } from '@/types/domain';
 
-export type ImportFormat = 'CSV' | 'XLSX';
+export type ImportFormat = 'CSV';
 
 export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {
   CSV: 'CSV',
-  XLSX: 'Excel',
 };
 
 export const ACTIVE_IMPORT_STATUSES: ImportStatus[] = ['PENDING', 'PROCESSING'];

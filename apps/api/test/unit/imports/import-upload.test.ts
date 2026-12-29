@@ -90,13 +90,6 @@ describe('readImportUpload', () => {
     expect(upload.filename).toBe('participants.csv');
   });
 
-  it('rejects XLSX uploads with a dedicated format error', async () => {
-    const error = await rejection(multipartRequest([file('not-really-xlsx', 'participants.xlsx')]));
-
-    expect(error.statusCode).toBe(415);
-    expect(error.code).toBe('IMP_UNSUPPORTED_FORMAT');
-  });
-
   it('rejects filenames without a .csv extension', async () => {
     const error = await rejection(multipartRequest([file('a,b\n', 'participants.txt')]));
 

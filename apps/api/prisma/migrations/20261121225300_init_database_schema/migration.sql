@@ -53,7 +53,7 @@ CREATE TYPE "reservation_status" AS ENUM ('ACTIVE', 'RELEASED');
 CREATE TYPE "import_type" AS ENUM ('PARTICIPANTS', 'REGISTRATIONS', 'CHECKINS', 'PAYMENTS');
 
 -- CreateEnum
-CREATE TYPE "import_format" AS ENUM ('CSV', 'XLSX');
+CREATE TYPE "import_format" AS ENUM ('CSV');
 
 -- CreateEnum
 CREATE TYPE "import_status" AS ENUM ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED');

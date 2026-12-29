@@ -24,7 +24,6 @@ const ACCEPTED_MIME_TYPES = new Set([
   'application/vnd.ms-excel',
 ]);
 
-const REJECTED_EXTENSIONS = new Set(['.xlsx', '.xls', '.xlsm']);
 const MAX_FILENAME_LENGTH = 255;
 const MAX_FIELD_COUNT = 10;
 const MAX_FIELD_SIZE = 1024;
@@ -98,9 +97,7 @@ export async function readImportUpload(req: Request, maxBytes: number): Promise<
       filename = sanitizeFilename(info.filename ?? 'upload.csv');
       contentType = (info.mimeType ?? '').toLowerCase();
 
-      if (REJECTED_EXTENSIONS.has(extensionOf(filename))) {
-        fail(importUnsupportedFormatError());
-      } else if (extensionOf(filename) !== '.csv') {
+      if (extensionOf(filename) !== '.csv') {
         fail(importUnsupportedFormatError());
       } else if (!ACCEPTED_MIME_TYPES.has(contentType)) {
         fail(importUnsupportedMediaTypeError());

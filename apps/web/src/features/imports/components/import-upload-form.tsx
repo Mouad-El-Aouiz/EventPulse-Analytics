@@ -248,7 +248,7 @@ export function ImportUploadForm({
             />
             <p className="mt-1 text-xs text-muted-foreground">
               {file === null
-                ? 'Format CSV uniquement. Les fichiers Excel ne sont pas pris en charge.'
+                ? 'Importez un fichier au format CSV.'
                 : `${file.name} · ${formatFileSize(file.size)}`}
             </p>
           </div>

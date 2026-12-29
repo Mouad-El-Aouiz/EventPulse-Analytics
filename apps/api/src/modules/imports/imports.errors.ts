@@ -28,7 +28,7 @@ export function importUnsupportedFormatError(): AppError {
   return new AppError('Unsupported import format', {
     statusCode: 415,
     code: 'IMP_UNSUPPORTED_FORMAT',
-    publicDetail: 'Only CSV imports are supported. XLSX imports are not available yet.',
+    publicDetail: 'Only CSV files are supported for imports.',
   });
 }
 

@@ -71,12 +71,6 @@ export const createInvitationBodySchema = z
   })
   .strict();
 
-export const acceptInvitationBodySchema = z
-  .object({
-    token: z.string().min(20).max(512),
-  })
-  .strict();
-
 export const acceptInvitationWithTokenBodySchema = z
   .object({
     token: z.string().min(20).max(512),
@@ -91,7 +85,6 @@ export const emptyBodySchema = z.preprocess((value) => value ?? {}, z.object({})
 export type UpdateOrganizationBody = z.infer<typeof updateOrganizationBodySchema>;
 export type UpdateMembershipBody = z.infer<typeof updateMembershipBodySchema>;
 export type CreateInvitationBody = z.infer<typeof createInvitationBodySchema>;
-export type AcceptInvitationBody = z.infer<typeof acceptInvitationBodySchema>;
 export type AcceptInvitationWithTokenBody = z.infer<typeof acceptInvitationWithTokenBodySchema>;
 export type MembershipParams = z.infer<typeof membershipParamsSchema>;
 export type InvitationParams = z.infer<typeof invitationParamsSchema>;

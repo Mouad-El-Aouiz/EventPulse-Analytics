@@ -4,7 +4,6 @@ import { setRefreshCookie } from '../../shared/http/cookies.js';
 import { authenticationRequiredError, forbiddenError } from '../../shared/http/authorization.js';
 import type { ActorContext, AuthContext } from '../../shared/types/actor-context.js';
 import type {
-  AcceptInvitationBody,
   AcceptInvitationWithTokenBody,
   CreateInvitationBody,
   InvitationParams,
@@ -131,18 +130,7 @@ export class OrganizationsController {
 
     res.status(200).json(singleResponse(invitation));
   };
-
-  readonly acceptInvitation: RequestHandler = async (req, res) => {
-    const { token } = req.body as AcceptInvitationBody;
-    const accepted = await this.options.invitations.accept(
-      requireAuth(req),
-      token,
-      requestMetadata(req),
-    );
-
-    res.status(200).json(singleResponse(accepted));
-  };
-
+  
   readonly acceptInvitationWithToken: RequestHandler = async (req, res) => {
     const accepted = await this.options.invitations.acceptWithToken(
       req.body as AcceptInvitationWithTokenBody,

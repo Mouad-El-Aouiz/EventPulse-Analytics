@@ -1,6 +1,6 @@
 
 import { apiClient } from '@/lib/api/client';
-import type { ApiResponse } from '@/lib/api/types';
+import type { ApiCollectionResponse, ApiResponse } from '@/lib/api/types';
 import type { AuthResponse, LoginCredentials, MeResponse } from '../auth.types';
 
 interface AuthApiClient {
@@ -18,6 +18,17 @@ export interface ResetPasswordPayload {
   newPassword: string;
 }
 
+export interface AuthSession {
+  id: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  absoluteExpiresAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
 export interface AuthApi {
   login: (credentials: LoginCredentials) => Promise<AuthResponse>;
   acceptInvitation: (payload: AcceptInvitationPayload) => Promise<AuthResponse>;
@@ -26,6 +37,9 @@ export interface AuthApi {
   switchOrganization: (organizationId: string) => Promise<AuthResponse>;
   requestPasswordReset: (email: string) => Promise<void>;
   resetPassword: (payload: ResetPasswordPayload) => Promise<void>;
+  fetchSessions: () => Promise<AuthSession[]>;
+  revokeSession: (sessionId: string) => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 export function createAuthApi(client: AuthApiClient = apiClient): AuthApi {
@@ -84,6 +98,24 @@ export function createAuthApi(client: AuthApiClient = apiClient): AuthApi {
       await client.request<void>('/auth/password/reset', {
         method: 'POST',
         body: payload,
+      });
+    },
+
+    async fetchSessions() {
+      const response = await client.request<ApiCollectionResponse<AuthSession>>('/auth/sessions');
+
+      return response.data;
+    },
+
+    async revokeSession(sessionId) {
+      await client.request<void>(`/auth/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+      });
+    },
+
+    async logoutAll() {
+      await client.request<void>('/auth/logout-all', {
+        method: 'POST',
       });
     },
   };

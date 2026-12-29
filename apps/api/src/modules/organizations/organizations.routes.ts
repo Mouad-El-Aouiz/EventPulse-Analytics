@@ -3,7 +3,6 @@ import { validateRequest } from '../../middleware/validate-request.js';
 import { requireRole } from '../../shared/http/authorization.js';
 import type { OrganizationsController } from './organizations.controller.js';
 import {
-  acceptInvitationBodySchema,
   acceptInvitationWithTokenBodySchema,
   createInvitationBodySchema,
   invitationParamsSchema,
@@ -85,18 +84,12 @@ export function createInvitationsAcceptRouter(deps: OrganizationsRoutesDependenc
   const router = express.Router();
 
   router.use(noStore);
+
   router.post(
     '/accept-token',
     deps.publicInvitationRateLimit,
     validateRequest({ body: acceptInvitationWithTokenBodySchema }),
     deps.controller.acceptInvitationWithToken,
-  );
-
-  router.use(deps.authenticate, deps.userRateLimit);
-  router.post(
-    '/accept',
-    validateRequest({ body: acceptInvitationBodySchema }),
-    deps.controller.acceptInvitation,
   );
 
   return router;

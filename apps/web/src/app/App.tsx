@@ -8,6 +8,7 @@ import { ProtectedRoute } from '@/features/auth/components/protected-route';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { PasswordResetPage } from '@/features/auth/pages/password-reset-page';
 import { AcceptInvitationPage } from '@/features/auth/pages/accept-invitation-page';
+import { AccountSecurityPage } from '@/features/auth/pages/account-security-page';
 
 const OverviewPage = lazy(() =>
   import('@/features/overview/pages/overview-page').then((module) => ({
@@ -173,7 +174,6 @@ export function App() {
         <Route element={<AppShell />}>
           <Route index element={<Navigate replace to="/overview" />} />
           <Route path="/overview" element={<OverviewPage />} />
-
           <Route path="/events" element={<EventsListPage />} />
           <Route
             path="/events/new"
@@ -192,7 +192,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/participants"
             element={
@@ -225,7 +224,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/registrations"
             element={
@@ -250,7 +248,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/payments"
             element={
@@ -275,7 +272,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/check-ins"
             element={
@@ -300,7 +296,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/exhibitors"
             element={
@@ -309,7 +304,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/analytics/events"
             element={
@@ -350,7 +344,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/ingestion"
             element={
@@ -367,7 +360,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/reports"
             element={
@@ -384,7 +376,6 @@ export function App() {
               </RequireCapability>
             }
           />
-
           <Route
             path="/admin/members"
             element={
@@ -417,7 +408,7 @@ export function App() {
               </RequireCapability>
             }
           />
-
+          <Route path="/settings/security" element={<AccountSecurityPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

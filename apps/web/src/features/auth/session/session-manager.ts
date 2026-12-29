@@ -5,7 +5,7 @@ import { useSessionStore } from '@/stores/session.store';
 import type { AuthResponse, LoginCredentials, MeResponse } from '../auth.types';
 import { getSessionErrorMessage } from '../utils/auth-errors';
 import { authGateway, type AuthGateway } from './auth.gateway';
-import type { AcceptInvitationPayload } from '../api/auth.api';
+import type { AcceptInvitationPayload, AuthSession } from '../api/auth.api';
 
 export interface SessionStateReader {
   getState(): SessionState;
@@ -26,6 +26,9 @@ export interface SessionManager {
   retryInitialization: () => Promise<void>;
   login: (credentials: LoginCredentials) => Promise<void>;
   logout: () => Promise<void>;
+  fetchSessions: () => Promise<AuthSession[]>;
+  revokeSession: (sessionId: string) => Promise<void>;
+  logoutAll: () => Promise<void>;
   switchOrganization: (organizationId: string) => Promise<void>;
   handleSessionExpired: () => void;
   acceptInvitation: (payload: AcceptInvitationPayload) => Promise<void>;
@@ -137,6 +140,35 @@ export function createSessionManager({
     }
   }
 
+  async function fetchSessions(): Promise<AuthSession[]> {
+    return gateway.fetchSessions();
+  }
+
+  async function revokeSession(sessionId: string): Promise<void> {
+    const sessions = await gateway.fetchSessions();
+    const sessionToRevoke = sessions.find((session) => session.id === sessionId);
+
+    if (!sessionToRevoke) {
+      throw new Error('The requested session was not found.');
+    }
+
+    await gateway.revokeSession(sessionId);
+
+    if (sessionToRevoke.current) {
+      gateway.setAccessToken(null);
+      queryCache.clear();
+      store.getState().markUnauthenticated();
+    }
+  }
+
+  async function logoutAll(): Promise<void> {
+    await gateway.logoutAll();
+
+    gateway.setAccessToken(null);
+    queryCache.clear();
+    store.getState().markUnauthenticated();
+  }
+
   async function switchOrganization(organizationId: string): Promise<void> {
     const current = store.getState();
 
@@ -173,8 +205,6 @@ export function createSessionManager({
     queryCache.clear();
     store.getState().markUnauthenticated();
   }
-
-
 
   async function acceptInvitation(payload: AcceptInvitationPayload): Promise<void> {
     const previousAccessToken = gateway.getAccessToken();
@@ -219,6 +249,9 @@ export function createSessionManager({
     retryInitialization,
     login,
     logout,
+    fetchSessions,
+    revokeSession,
+    logoutAll,
     switchOrganization,
     handleSessionExpired,
     acceptInvitation,

@@ -1,5 +1,6 @@
 import { AlertCircle, Loader2, LogIn } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { LoginCredentials } from '../auth.types';
 import { sessionManager } from '../session/session-manager';
 import { getLoginErrorMessage } from '../utils/auth-errors';
@@ -104,9 +105,8 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
           value={values.email}
           aria-invalid={errors.email !== undefined}
           aria-describedby={errors.email === undefined ? undefined : 'login-email-error'}
-          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground ${
-            errors.email === undefined ? 'border-input' : 'border-danger'
-          }`}
+          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground ${errors.email === undefined ? 'border-input' : 'border-danger'
+            }`}
           placeholder="vous@organisation.fr"
           onBlur={() => {
             handleBlur('email');
@@ -137,9 +137,8 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
           value={values.password}
           aria-invalid={errors.password !== undefined}
           aria-describedby={errors.password === undefined ? undefined : 'login-password-error'}
-          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors ${
-            errors.password === undefined ? 'border-input' : 'border-danger'
-          }`}
+          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors ${errors.password === undefined ? 'border-input' : 'border-danger'
+            }`}
           onBlur={() => {
             handleBlur('password');
           }}
@@ -153,7 +152,14 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
           </p>
         )}
       </div>
-
+      <div className="-mt-2 flex justify-end">
+        <Link
+          to="/reset-password"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Mot de passe oublié ?
+        </Link>
+      </div>
       <button
         type="submit"
         disabled={submitting}

@@ -347,7 +347,13 @@ export const envSchema = z
       (field) => field !== undefined,
     ).length;
 
-    if (configuredMailFields > 0 && configuredMailFields < 3) {
+    const mailConfigurationRequired =
+      value.NODE_ENV === 'production' && configuredMailFields !== 3;
+
+    const partialMailConfiguration =
+      configuredMailFields > 0 && configuredMailFields < 3;
+
+    if (mailConfigurationRequired || partialMailConfiguration) {
       for (const [name, field] of [
         ['RESEND_API_KEY', value.RESEND_API_KEY],
         ['MAIL_FROM', value.MAIL_FROM],
@@ -357,7 +363,8 @@ export const envSchema = z
           ctx.addIssue({
             code: 'custom',
             path: [name],
-            message: 'Must be set when Resend mail configuration is enabled.',
+            message:
+              'Must be configured for email delivery; all three fields are required in production.',
           });
         }
       }

@@ -8,14 +8,13 @@ export function createHealthRouter(): Router {
     res.status(200).json({ status: 'ok' });
   });
 
-  // Readiness reports deliberate capability gaps without making the process
-  // unready for traffic: password-reset delivery is disabled by design when no
-  // mail provider is configured.
   router.get('/ready', (_req, res) => {
+    const passwordResetEmail = getPasswordResetEmailStatus();
+
     res.status(200).json({
-      status: 'degraded',
+      status: passwordResetEmail.deliveryEnabled ? 'ok' : 'degraded',
       checks: {
-        passwordResetEmail: getPasswordResetEmailStatus(),
+        passwordResetEmail,
       },
     });
   });

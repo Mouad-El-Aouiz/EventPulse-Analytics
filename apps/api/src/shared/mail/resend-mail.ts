@@ -3,6 +3,7 @@ import { AppError } from '../../errors/app-error.js';
 import type {
     MailPort,
     OrganizationInvitationMail,
+    PasswordResetMail,
 } from '../ports/mail.port.js';
 import { EMAIL_DELIVERY_UNAVAILABLE } from './null-mail.js';
 
@@ -42,13 +43,58 @@ export class ResendMailAdapter implements MailPort {
         }
     }
 
-    async sendPasswordReset(): Promise<void> {
-        // Password reset by email remains outside V1.
-        throw new AppError('Password reset email is not enabled', {
-            statusCode: 503,
-            code: EMAIL_DELIVERY_UNAVAILABLE,
-            publicDetail: 'Password-reset email delivery is temporarily unavailable.',
+    async sendPasswordReset(input: PasswordResetMail): Promise<void> {
+        await this.assertAvailable();
+
+        const resetUrl = new URL('/reset-password', this.options.webAppUrl);
+        resetUrl.searchParams.set('token', input.resetToken);
+
+        const expiresAt = escapeHtml(
+            input.expiresAt.toLocaleString('fr-FR', {
+                dateStyle: 'long',
+                timeStyle: 'short',
+                timeZone: 'UTC',
+            }),
+        );
+
+        const url = escapeHtml(resetUrl.toString());
+
+        const { error } = await this.client.emails.send({
+            from: this.options.from,
+            to: input.to,
+            subject: 'Réinitialisation de votre mot de passe EventPulse',
+            html: `
+      <div>
+        <h1>Réinitialiser votre mot de passe</h1>
+        <p>
+          Une demande de réinitialisation du mot de passe de votre compte
+          EventPulse a été reçue.
+        </p>
+        <p>
+          <a href="${url}">Choisir un nouveau mot de passe</a>
+        </p>
+        <p>Ce lien expire le ${expiresAt} (UTC).</p>
+        <p>
+          Si vous n'êtes pas à l'origine de cette demande,
+          ignorez cet e-mail. Votre mot de passe ne sera pas modifié.
+        </p>
+      </div>
+    `,
+            text: [
+                'Une demande de réinitialisation du mot de passe de votre compte EventPulse a été reçue.',
+                `Choisir un nouveau mot de passe : ${resetUrl.toString()}`,
+                `Ce lien expire le ${expiresAt} (UTC).`,
+                "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+            ].join('\n\n'),
         });
+
+        if (error) {
+            throw new AppError('Resend failed to deliver password-reset email', {
+                statusCode: 503,
+                code: 'AUTH_EMAIL_DELIVERY_FAILED',
+                publicDetail: 'Password-reset email delivery failed. Please try again later.',
+            });
+        }
     }
 
     async sendOrganizationInvitation(

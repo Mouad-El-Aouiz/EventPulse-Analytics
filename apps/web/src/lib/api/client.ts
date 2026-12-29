@@ -50,6 +50,8 @@ const NO_REFRESH_PATHS = new Set<string>([
   '/auth/login',
   '/invitations/accept-token',
   REFRESH_PATH,
+  '/auth/password/forgot',
+  '/auth/password/reset',
 ]);
 const REQUEST_ID_HEADER = 'X-Request-Id';
 

@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Menu, UserRound } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, ShieldCheck, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { EventSelect } from '@/components/domain/event-select';
@@ -186,6 +186,18 @@ export function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
                     {ROLE_LABELS[activeOrganization.role]}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/settings/security');
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
+                >
+                  <ShieldCheck aria-hidden="true" className="size-4" />
+                  Sécurité du compte
+                </button>
                 <button
                   type="button"
                   role="menuitem"

@@ -13,10 +13,9 @@ import { encryptMailToken } from '../../../shared/crypto/mail-token-encryption.j
 import { forbiddenError } from '../../../shared/http/authorization.js';
 import type { AuditEvent, AuditPort } from '../../../shared/ports/audit.port.js';
 import type { Clock } from '../../../shared/ports/clock.port.js';
-import type { ActorContext, AuthContext } from '../../../shared/types/actor-context.js';
+import type { ActorContext } from '../../../shared/types/actor-context.js';
 import type { AuthFacade } from '../../auth/auth.facade.js';
 import {
-  invitationEmailMismatchError,
   invitationInvalidError,
   invitationNotFoundError,
   invitationNotPendingError,
@@ -53,13 +52,6 @@ export interface InvitationServiceOptions {
   mailEncryptionKey: Buffer;
 }
 
-type AcceptOutcome =
-  | { kind: 'accepted'; invitation: Invitation; membershipId: string }
-  | { kind: 'invalid' }
-  | { kind: 'expired' }
-  | { kind: 'mismatch' }
-  | { kind: 'already_member' };
-
 type TokenAcceptOutcome =
   | {
     kind: 'accepted';
@@ -73,12 +65,6 @@ type TokenAcceptOutcome =
   | { kind: 'expired' }
   | { kind: 'already_member' }
   | { kind: 'inactive' };
-
-export interface AcceptedInvitation {
-  membershipId: string;
-  organizationId: string;
-  role: Role;
-}
 
 export interface AcceptedInvitationWithSession extends IssuedInvitationSession {
   membershipId: string;
@@ -352,135 +338,7 @@ export class InvitationService {
       invitation.mailOutbox?.status ?? null,
     );
   }
-
-  /**
-   * Authenticated acceptance kept for clients that already hold a session.
-   * The target organization always comes from the invitation row, never from
-   * the caller's current tenant.
-   */
-  async accept(
-    actor: AuthContext,
-    token: string,
-    metadata: RequestMetadata,
-  ): Promise<AcceptedInvitation> {
-    const user = await this.options.auth.getUser(actor.userId);
-
-    if (user === null || !user.isActive) {
-      throw invitationInvalidError();
-    }
-
-    const tokenHash = hashTokenWithPepper(token, this.options.tokenPepper);
-    const now = this.options.clock.now();
-
-    const outcome = await this.options.unitOfWork.run<AcceptOutcome>(async (tx) => {
-      const probe = await this.options.invitations.findByTokenHash(tokenHash, tx);
-
-      if (probe === null) {
-        return { kind: 'invalid' };
-      }
-
-      // Acquire the organization before the invitation row so acceptance shares the
-      // org -> invitation order used by creation and revocation.
-      await this.options.organizations.lockById(probe.organizationId, tx);
-      await this.options.invitations.lockByTokenHash(tokenHash, tx);
-
-      const invitation = await this.options.invitations.findByTokenHash(tokenHash, tx);
-
-      if (invitation === null || invitation.status !== 'PENDING') {
-        return { kind: 'invalid' };
-      }
-
-      if (invitation.expiresAt.getTime() <= now.getTime()) {
-        await this.options.invitations.markExpired(invitation.organizationId, invitation.id, tx);
-        return { kind: 'expired' };
-      }
-
-      if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
-        return { kind: 'mismatch' };
-      }
-
-      const existing = await this.options.memberships.findByOrgAndUser(
-        invitation.organizationId,
-        actor.userId,
-        tx,
-      );
-
-      if (existing !== null) {
-        if (existing.status !== 'ACTIVE' || existing.role !== invitation.role) {
-          // Never consume a pending invitation on a membership conflict.
-          return { kind: 'already_member' };
-        }
-
-        // An active member with the invited role accepts idempotently: the
-        // token is consumed and the existing membership is returned without
-        // changing its role or issuing another session.
-        const consumed = await this.options.invitations.markAccepted(
-          invitation.organizationId,
-          invitation.id,
-          now,
-          tx,
-        );
-
-        if (consumed !== 1) {
-          throw invitationInvalidError();
-        }
-
-        return { kind: 'accepted', invitation, membershipId: existing.id };
-      }
-
-      const consumed = await this.options.invitations.markAccepted(
-        invitation.organizationId,
-        invitation.id,
-        now,
-        tx,
-      );
-
-      if (consumed !== 1) {
-        throw invitationInvalidError();
-      }
-
-      const membership = await this.options.memberships.create(
-        invitation.organizationId,
-        actor.userId,
-        invitation.role,
-        tx,
-      );
-
-      return { kind: 'accepted', invitation, membershipId: membership.id };
-    });
-
-    if (outcome.kind === 'invalid' || outcome.kind === 'expired') {
-      throw invitationInvalidError();
-    }
-
-    if (outcome.kind === 'mismatch') {
-      throw invitationEmailMismatchError();
-    }
-
-    if (outcome.kind === 'already_member') {
-      throw membershipAlreadyExistsError();
-    }
-
-    await this.recordAudit({
-      organizationId: outcome.invitation.organizationId,
-      actorUserId: actor.userId,
-      category: 'USERS_ROLES',
-      actionType: 'INVITATION_ACCEPTED',
-      resourceType: 'invitation',
-      resourceId: outcome.invitation.id,
-      result: 'SUCCESS',
-      metadata: { role: outcome.invitation.role, accountCreated: false },
-      ipAddress: metadata.ipAddress,
-      userAgent: metadata.userAgent,
-    });
-
-    return {
-      membershipId: outcome.membershipId,
-      organizationId: outcome.invitation.organizationId,
-      role: outcome.invitation.role,
-    };
-  }
-
+  
   /**
    * Public, unauthenticated acceptance. The emailed token is the only proof of
    * address ownership; the target organization is derived exclusively from the

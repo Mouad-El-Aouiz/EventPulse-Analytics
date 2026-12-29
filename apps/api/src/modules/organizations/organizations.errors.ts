@@ -7,7 +7,6 @@ export const MEMBERSHIP_ALREADY_EXISTS = 'MEMBERSHIP_ALREADY_EXISTS';
 export const LAST_OWNER_PROTECTED = 'LAST_OWNER_PROTECTED';
 export const INVITATION_NOT_FOUND = 'INVITATION_NOT_FOUND';
 export const INVITATION_INVALID = 'INVITATION_INVALID';
-export const INVITATION_EMAIL_MISMATCH = 'INVITATION_EMAIL_MISMATCH';
 export const INVITATION_ALREADY_PENDING = 'INVITATION_ALREADY_PENDING';
 export const INVITATION_NOT_PENDING = 'INVITATION_NOT_PENDING';
 export const INVITATION_DELIVERY_FAILED = 'INVITATION_DELIVERY_FAILED';
@@ -68,14 +67,6 @@ export function invitationInvalidError(): AppError {
     statusCode: 400,
     code: INVITATION_INVALID,
     publicDetail: 'The invitation is invalid, expired, or no longer pending.',
-  });
-}
-
-export function invitationEmailMismatchError(): AppError {
-  return new AppError('Invitation email mismatch', {
-    statusCode: 403,
-    code: INVITATION_EMAIL_MISMATCH,
-    publicDetail: 'This invitation was issued for a different email address.',
   });
 }
 

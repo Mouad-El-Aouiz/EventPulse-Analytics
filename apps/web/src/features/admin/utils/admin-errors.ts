@@ -9,7 +9,6 @@ const ADMIN_ERROR_MESSAGES: Record<string, string> = {
     'L’organisation doit conserver au moins un propriétaire actif. Nommez un autre propriétaire avant de retirer le dernier.',
   INVITATION_NOT_FOUND: 'Cette invitation est introuvable.',
   INVITATION_INVALID: 'Cette invitation est invalide, expirée ou n’est plus en attente.',
-  INVITATION_EMAIL_MISMATCH: 'Cette invitation a été émise pour une autre adresse email.',
   INVITATION_ALREADY_PENDING: 'Une invitation en attente existe déjà pour cette adresse email.',
   INVITATION_NOT_PENDING: 'Seule une invitation en attente peut être révoquée.',
   INVITATION_DELIVERY_FAILED:

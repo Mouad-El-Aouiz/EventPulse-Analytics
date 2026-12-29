@@ -20,6 +20,9 @@ function createHarness(overrides: Partial<AuthGateway> = {}) {
     login: vi.fn(async () => LOGIN_RESPONSE),
     fetchMe: vi.fn(async () => ME_RESPONSE),
     logout: vi.fn(async () => undefined),
+    fetchSessions: vi.fn(async () => []),
+    revokeSession: vi.fn(async () => undefined),
+    logoutAll: vi.fn(async () => undefined),
     switchOrganization: vi.fn(async () => SWITCH_RESPONSE),
     refreshSession: vi.fn(async () => ({
       status: 'refreshed' as const,

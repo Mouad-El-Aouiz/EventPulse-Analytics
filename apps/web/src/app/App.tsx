@@ -6,6 +6,7 @@ import { NotFoundPage } from '@/components/layout/status-pages';
 import { GuestOnlyRoute } from '@/features/auth/components/guest-only-route';
 import { ProtectedRoute } from '@/features/auth/components/protected-route';
 import { LoginPage } from '@/features/auth/pages/login-page';
+import { PasswordResetPage } from '@/features/auth/pages/password-reset-page';
 import { AcceptInvitationPage } from '@/features/auth/pages/accept-invitation-page';
 
 const OverviewPage = lazy(() =>
@@ -163,6 +164,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      <Route path="/reset-password" element={<PasswordResetPage />} />
       <Route element={<GuestOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
       </Route>

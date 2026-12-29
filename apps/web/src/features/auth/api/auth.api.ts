@@ -13,12 +13,19 @@ export interface AcceptInvitationPayload {
   displayName?: string;
 }
 
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+}
+
 export interface AuthApi {
   login: (credentials: LoginCredentials) => Promise<AuthResponse>;
   acceptInvitation: (payload: AcceptInvitationPayload) => Promise<AuthResponse>;
   fetchMe: () => Promise<MeResponse>;
   logout: () => Promise<void>;
   switchOrganization: (organizationId: string) => Promise<AuthResponse>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (payload: ResetPasswordPayload) => Promise<void>;
 }
 
 export function createAuthApi(client: AuthApiClient = apiClient): AuthApi {
@@ -64,6 +71,20 @@ export function createAuthApi(client: AuthApiClient = apiClient): AuthApi {
       );
 
       return response.data;
+    },
+
+    async requestPasswordReset(email) {
+      await client.request<void>('/auth/password/forgot', {
+        method: 'POST',
+        body: { email },
+      });
+    },
+
+    async resetPassword(payload) {
+      await client.request<void>('/auth/password/reset', {
+        method: 'POST',
+        body: payload,
+      });
     },
   };
 }

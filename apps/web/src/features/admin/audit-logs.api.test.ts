@@ -9,11 +9,11 @@ const LOG: AuditLogView = {
   id: LOG_ID,
   category: 'SENSITIVE_DATA',
   actorUserId: '99999999-9999-4999-8999-999999999999',
-  actionType: 'API_KEY_CREATED',
-  resourceType: 'api_key',
+  actionType: 'EVENT_CREATED',
+  resourceType: 'event',
   resourceId: '55555555-5555-4555-8555-555555555555',
   result: 'SUCCESS',
-  metadata: { name: 'Partenaire', keyPrefix: 'epk_abcdef', token: '[REDACTED]' },
+  metadata: { status: 'DRAFT', type: 'CONFERENCE' },
   ipAddress: '203.0.113.10',
   userAgent: 'Mozilla/5.0',
   createdAt: '2026-02-01T10:00:00.000Z',
@@ -51,10 +51,10 @@ describe('audit logs API contracts', () => {
     const page = await api.listAuditLogs({
       limit: 25,
       cursor: 'cursor-1',
-      category: 'SENSITIVE_DATA',
+      category: 'ORGANIZATION',
       actorUserId: LOG.actorUserId ?? undefined,
-      actionType: 'API_KEY_CREATED',
-      resourceType: 'api_key',
+      actionType: 'EVENT_CREATED',
+      resourceType: 'event',
       resourceId: LOG.resourceId ?? undefined,
       result: 'SUCCESS',
       from: '2026-02-01T00:00:00.000Z',
@@ -69,10 +69,10 @@ describe('audit logs API contracts', () => {
         query: {
           limit: 25,
           cursor: 'cursor-1',
-          category: 'SENSITIVE_DATA',
+          category: 'ORGANIZATION',
           actorUserId: LOG.actorUserId,
-          actionType: 'API_KEY_CREATED',
-          resourceType: 'api_key',
+          actionType: 'EVENT_CREATED',
+          resourceType: 'event',
           resourceId: LOG.resourceId,
           result: 'SUCCESS',
           from: '2026-02-01T00:00:00.000Z',
@@ -83,7 +83,7 @@ describe('audit logs API contracts', () => {
     });
   });
 
-  it('loads a single audit entry without altering its redacted metadata', async () => {
+  it('loads a single audit entry without altering its metadata', async () => {
     const { api, calls } = createRecordingApi();
 
     await expect(api.getAuditLog(LOG_ID)).resolves.toEqual(LOG);
@@ -92,9 +92,8 @@ describe('audit logs API contracts', () => {
       options: { signal: undefined },
     });
     expect(LOG.metadata).toEqual({
-      name: 'Partenaire',
-      keyPrefix: 'epk_abcdef',
-      token: '[REDACTED]',
+      status: 'DRAFT',
+      type: 'CONFERENCE',
     });
   });
 });

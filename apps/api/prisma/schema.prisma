@@ -361,26 +361,26 @@ model Invitation {
   revokedAt       DateTime?        @map("revoked_at") @db.Timestamptz(3)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "invitations_org_fk")
-  invitedByUser User         @relation(fields: [invitedByUserId], references: [id], onDelete: Restrict, map: "invitations_user_fk")
-  mailOutbox InvitationMailOutbox?
+  organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "invitations_org_fk")
+  invitedByUser User                  @relation(fields: [invitedByUserId], references: [id], onDelete: Restrict, map: "invitations_user_fk")
+  mailOutbox    InvitationMailOutbox?
 
   @@index([organizationId, status, createdAt], map: "invitations_org_status_idx")
   @@map("invitations")
 }
 
 model InvitationMailOutbox {
-  id             String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  invitationId  String                      @unique(map: "invitation_mail_outbox_invitation_uq") @map("invitation_id") @db.Uuid
-  tokenCiphertext String                    @map("token_ciphertext")
-  tokenIv        String                      @map("token_iv") @db.VarChar(24)
-  tokenAuthTag   String                      @map("token_auth_tag") @db.VarChar(32)
-  status         InvitationMailOutboxStatus @default(PENDING)
-  attempts       Int                         @default(0)
-  availableAt    DateTime                    @default(now()) @map("available_at") @db.Timestamptz(3)
-  sentAt         DateTime?                   @map("sent_at") @db.Timestamptz(3)
-  lastErrorCode  String?                     @map("last_error_code") @db.VarChar(100)
-  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invitationId    String                     @unique(map: "invitation_mail_outbox_invitation_uq") @map("invitation_id") @db.Uuid
+  tokenCiphertext String                     @map("token_ciphertext")
+  tokenIv         String                     @map("token_iv") @db.VarChar(24)
+  tokenAuthTag    String                     @map("token_auth_tag") @db.VarChar(32)
+  status          InvitationMailOutboxStatus @default(PENDING)
+  attempts        Int                        @default(0)
+  availableAt     DateTime                   @default(now()) @map("available_at") @db.Timestamptz(3)
+  sentAt          DateTime?                  @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode   String?                    @map("last_error_code") @db.VarChar(100)
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade, map: "invitation_mail_outbox_invitation_fk")
 
@@ -407,7 +407,7 @@ model Event {
   deletedAt                  DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
   organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "events_org_fk")
-  managerMembership Membership?        @relation("EventManager", fields: [managerMembershipId], references: [id], onDelete: Restrict, map: "events_manager_fk")
+  managerMembership Membership?        @relation("EventManager", fields: [organizationId, managerMembershipId], references: [organizationId, id], onDelete: Restrict, map: "events_manager_org_fk")
   tickets           Ticket[]
   registrations     Registration[]
   transactions      Transaction[]
@@ -435,10 +435,11 @@ model Ticket {
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "tickets_org_fk")
-  event         Event          @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "tickets_event_fk")
+  event         Event          @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, map: "tickets_event_org_fk")
   registrations Registration[]
 
   @@unique([organizationId, id], map: "tickets_org_id_uq")
+  @@unique([organizationId, eventId, id], map: "tickets_org_event_id_uq")
   @@index([organizationId, eventId], map: "tickets_org_event_idx")
   @@map("tickets")
 }
@@ -463,7 +464,7 @@ model Participant {
   deletedAt               DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   organization       Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "participants_org_fk")
-  mergedInto         Participant?   @relation("ParticipantMerge", fields: [mergedIntoParticipantId], references: [id], onDelete: Restrict, map: "participants_merge_fk")
+  mergedInto         Participant?   @relation("ParticipantMerge", fields: [organizationId, mergedIntoParticipantId], references: [organizationId, id], onDelete: Restrict, map: "participants_merge_org_fk")
   mergedParticipants Participant[]  @relation("ParticipantMerge")
   registrations      Registration[]
   checkIns           CheckIn[]
@@ -491,13 +492,15 @@ model Registration {
   deletedAt      DateTime?          @map("deleted_at") @db.Timestamptz(3)
 
   organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "registrations_org_fk")
-  event        Event         @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "registrations_event_fk")
-  participant  Participant   @relation(fields: [participantId], references: [id], onDelete: Restrict, map: "registrations_participant_fk")
-  ticket       Ticket        @relation(fields: [ticketId], references: [id], onDelete: Restrict, map: "registrations_ticket_fk")
+  event        Event         @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "registrations_event_org_fk")
+  participant  Participant   @relation(fields: [organizationId, participantId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "registrations_participant_org_fk")
+  ticket       Ticket        @relation(fields: [organizationId, eventId, ticketId], references: [organizationId, eventId, id], onDelete: Restrict, onUpdate: Restrict, map: "registrations_ticket_org_event_fk")
   transactions Transaction[]
   checkIns     CheckIn[]
 
   @@unique([organizationId, id], map: "registrations_org_id_uq")
+  @@unique([organizationId, participantId, id], map: "registrations_org_participant_id_uq")
+  @@unique([organizationId, eventId, id], map: "registrations_org_event_id_uq")
   @@index([organizationId, eventId, status, registeredAt], map: "registrations_org_event_status_time_idx")
   @@index([organizationId, participantId, registeredAt], map: "registrations_org_participant_time_idx")
   @@index([organizationId, ticketId], map: "registrations_org_ticket_idx")
@@ -519,9 +522,9 @@ model Transaction {
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "transactions_org_fk")
-  event            Event             @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "transactions_event_fk")
-  registration     Registration?     @relation(fields: [registrationId], references: [id], onDelete: Restrict, map: "transactions_registration_fk")
-  boothReservation BoothReservation? @relation(fields: [boothReservationId], references: [id], onDelete: Restrict, map: "transactions_reservation_fk")
+  event            Event             @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "transactions_event_org_fk")
+  registration     Registration?     @relation(fields: [organizationId, eventId, registrationId], references: [organizationId, eventId, id], onDelete: Restrict, onUpdate: Restrict, map: "transactions_registration_org_event_fk")
+  boothReservation BoothReservation? @relation(fields: [organizationId, eventId, boothReservationId], references: [organizationId, eventId, id], onDelete: Restrict, onUpdate: Restrict, map: "transactions_reservation_org_event_fk")
   refunds          Refund[]
 
   @@unique([organizationId, id], map: "transactions_org_id_uq")
@@ -543,7 +546,7 @@ model Refund {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "refunds_org_fk")
-  transaction   Transaction  @relation(fields: [transactionId], references: [id], onDelete: Restrict, map: "refunds_transaction_fk")
+  transaction   Transaction  @relation(fields: [organizationId, transactionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "refunds_transaction_org_fk")
   createdByUser User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, map: "refunds_user_fk")
 
   @@unique([organizationId, id], map: "refunds_org_id_uq")
@@ -566,9 +569,9 @@ model CheckIn {
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "checkins_org_fk")
-  event         Event?        @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "checkins_event_fk")
-  participant   Participant?  @relation(fields: [participantId], references: [id], onDelete: Restrict, map: "checkins_participant_fk")
-  registration  Registration? @relation(fields: [registrationId], references: [id], onDelete: Restrict, map: "checkins_registration_fk")
+  event         Event?        @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "checkins_event_org_fk")
+  participant   Participant?  @relation(fields: [organizationId, participantId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "checkins_participant_org_fk")
+  registration  Registration? @relation(fields: [organizationId, eventId, registrationId], references: [organizationId, eventId, id], onDelete: Restrict, onUpdate: Restrict, map: "checkins_registration_org_event_fk")
   createdByUser User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, map: "checkins_user_fk")
 
   @@unique([organizationId, id], map: "checkins_org_id_uq")
@@ -615,10 +618,11 @@ model Booth {
   deletedAt      DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "booths_org_fk")
-  event        Event              @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "booths_event_fk")
+  event        Event              @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "booths_event_org_fk")
   reservations BoothReservation[]
 
   @@unique([organizationId, id], map: "booths_org_id_uq")
+  @@unique([organizationId, eventId, id], map: "booths_org_event_id_uq")
   @@index([organizationId, eventId, status, zone], map: "booths_org_event_status_zone_idx")
   @@map("booths")
 }
@@ -639,13 +643,14 @@ model BoothReservation {
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "booth_reservations_org_fk")
-  event         Event         @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "booth_reservations_event_fk")
-  booth         Booth         @relation(fields: [boothId], references: [id], onDelete: Restrict, map: "booth_reservations_booth_fk")
-  exhibitor     Exhibitor     @relation(fields: [exhibitorId], references: [id], onDelete: Restrict, map: "booth_reservations_exhibitor_fk")
+  event         Event         @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "booth_reservations_event_org_fk")
+  booth         Booth         @relation(fields: [organizationId, eventId, boothId], references: [organizationId, eventId, id], onDelete: Restrict, onUpdate: Restrict, map: "booth_reservations_booth_org_event_fk")
+  exhibitor     Exhibitor     @relation(fields: [organizationId, exhibitorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "booth_reservations_exhibitor_org_fk")
   createdByUser User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, map: "booth_reservations_user_fk")
   transactions  Transaction[]
 
   @@unique([organizationId, id], map: "booth_reservations_org_id_uq")
+  @@unique([organizationId, eventId, id], map: "booth_reservations_org_event_id_uq")
   @@index([organizationId, eventId, status], map: "booth_reservations_org_event_status_idx")
   @@index([organizationId, exhibitorId, status], map: "booth_reservations_org_exhibitor_status_idx")
   @@index([organizationId, boothId, status], map: "booth_reservations_org_booth_status_idx")
@@ -662,7 +667,7 @@ model Import {
   idempotencyKey    String            @map("idempotency_key") @db.Char(64)
   duplicateStrategy DuplicateStrategy @map("duplicate_strategy")
   originalFilename  String            @map("original_filename") @db.VarChar(255)
-  storageKey        String            @map("storage_key")
+  storageKey        String?           @map("storage_key")
   previewMetadata   Json?             @map("preview_metadata") @db.JsonB
   errorReportKey    String?           @map("error_report_key")
   totalRows         Int               @default(0) @map("total_rows")
@@ -678,7 +683,7 @@ model Import {
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "imports_org_fk")
-  event         Event?       @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "imports_event_fk")
+  event         Event?       @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "imports_event_org_fk")
   createdByUser User         @relation(fields: [createdByUserId], references: [id], onDelete: Restrict, map: "imports_user_fk")
 
   @@unique([organizationId, idempotencyKey], map: "imports_org_idempotency_uq")

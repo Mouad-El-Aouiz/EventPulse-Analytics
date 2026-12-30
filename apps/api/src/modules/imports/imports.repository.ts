@@ -33,6 +33,7 @@ export interface ImportUpdateData {
   successRows?: number;
   errorRows?: number;
   previewMetadata?: Prisma.InputJsonValue;
+  storageKey?: string | null;
   errorReportKey?: string | null;
   startedAt?: Date | null;
   completedAt?: Date | null;
@@ -41,7 +42,7 @@ export interface ImportUpdateData {
 }
 
 export class ImportsRepository {
-  constructor(private readonly client: PrismaClient) {}
+  constructor(private readonly client: PrismaClient) { }
 
   create(data: ImportCreateData): Promise<Import> {
     return this.client.import.create({ data });
@@ -129,21 +130,59 @@ export class ImportsRepository {
   findPurgeableFiles(
     cutoff: Date,
     limit: number,
-  ): Promise<Array<Pick<Import, 'id' | 'organizationId' | 'storageKey' | 'errorReportKey'>>> {
-    return this.client.import.findMany({
-      where: {
-        status: { in: ['COMPLETED', 'FAILED'] },
-        completedAt: { lt: cutoff },
+    cursor: { completedAt: Date; id: string } | null = null,
+  ): Promise<
+    Array<
+      Pick<Import, 'id' | 'organizationId' | 'storageKey' | 'errorReportKey'> & {
+        completedAt: Date;
+      }
+    >
+  > {
+    const conditions: Prisma.ImportWhereInput[] = [
+      {
+        OR: [
+          { storageKey: { not: null } },
+          { errorReportKey: { not: null } },
+        ],
       },
-      select: {
-        id: true,
-        organizationId: true,
-        storageKey: true,
-        errorReportKey: true,
-      },
-      orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
-      take: limit,
-    });
+    ];
+
+    if (cursor !== null) {
+      conditions.push({
+        OR: [
+          { completedAt: { gt: cursor.completedAt } },
+          {
+            completedAt: cursor.completedAt,
+            id: { gt: cursor.id },
+          },
+        ],
+      });
+    }
+
+    return this.client.import
+      .findMany({
+        where: {
+          status: { in: ['COMPLETED', 'FAILED'] },
+          completedAt: { lt: cutoff },
+          AND: conditions,
+        },
+        select: {
+          id: true,
+          organizationId: true,
+          storageKey: true,
+          errorReportKey: true,
+          completedAt: true,
+        },
+        orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+      })
+      .then((records) =>
+        records.flatMap((record) =>
+          record.completedAt === null
+            ? []
+            : [{ ...record, completedAt: record.completedAt }],
+        ),
+      );
   }
 
   async claimForProcessing(

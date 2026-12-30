@@ -69,9 +69,31 @@ describe('export purge processor', () => {
 });
 
 describe('import file purge processor', () => {
+  const completedAt = new Date('2026-01-01T00:00:00.000Z');
+
+  function candidate(
+    id: string,
+    overrides: {
+      organizationId?: string;
+      storageKey?: string | null;
+      errorReportKey?: string | null;
+      completedAt?: Date;
+    } = {},
+  ) {
+    return {
+      id,
+      organizationId: ORG_A,
+      storageKey: `imports/${id}/source`,
+      errorReportKey: null,
+      completedAt,
+      ...overrides,
+    };
+  }
+
   it('is a no-op when no import retention policy is configured', async () => {
     const importFindMany = vi.fn();
     const log = logger();
+
     const processor = createImportFilePurgeProcessor({
       client: { import: { findMany: importFindMany } } as unknown as PrismaClient,
       storage: {} as PrivateStorage,
@@ -87,35 +109,40 @@ describe('import file purge processor', () => {
     expect(log.warn).toHaveBeenCalled();
   });
 
-  it('deletes source and error report, clears the report key and audits once', async () => {
+  it('deletes both files, clears both references and audits the purged imports', async () => {
     const sequence: string[] = [];
+
+    const candidates = [
+      candidate('i1', {
+        errorReportKey: 'imports/i1/errors',
+      }),
+      candidate('i2'),
+    ];
+
     const findMany = vi
       .fn()
-      .mockResolvedValueOnce([
-        {
-          id: 'i1',
-          organizationId: ORG_A,
-          storageKey: 'imports/a/i1/source',
-          errorReportKey: 'imports/a/i1/errors',
-        },
-        {
-          id: 'i2',
-          organizationId: ORG_A,
-          storageKey: 'imports/a/i2/source',
-          errorReportKey: null,
-        },
-      ])
+      .mockResolvedValueOnce(candidates)
       .mockResolvedValue([]);
-    const update = vi.fn(async ({ where }: { where: { id: string } }) => {
-      sequence.push(`clear-report:${where.id}`);
+
+    const update = vi.fn(async ({ where, data }: {
+      where: { id: string };
+      data: { storageKey: null; errorReportKey: null };
+    }) => {
+      expect(data).toEqual({
+        storageKey: null,
+        errorReportKey: null,
+      });
+
+      sequence.push(`clear:${where.id}`);
       return {};
     });
+
     const storage = {
-      exists: vi.fn(async () => true),
       delete: vi.fn(async (key: string) => {
         sequence.push(`delete:${key}`);
       }),
     };
+
     const auditPort = audit();
 
     const processor = createImportFilePurgeProcessor({
@@ -130,33 +157,41 @@ describe('import file purge processor', () => {
     await processor({} as never);
 
     expect(sequence).toEqual([
-      'delete:imports/a/i1/source',
-      'delete:imports/a/i1/errors',
-      'clear-report:i1',
-      'delete:imports/a/i2/source',
+      'delete:imports/i1/source',
+      'delete:imports/i1/errors',
+      'clear:i1',
+      'delete:imports/i2/source',
+      'clear:i2',
     ]);
+
+    expect(update).toHaveBeenCalledTimes(2);
+
     expect(auditPort.record).toHaveBeenCalledWith(
       expect.objectContaining({
+        organizationId: ORG_A,
         actionType: 'IMPORT_FILES_PURGED',
         metadata: { count: 2, retentionDays: 7 },
       }),
     );
   });
 
-  it('skips already-purged files without counting or clearing them twice', async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      {
-        id: 'i1',
-        organizationId: ORG_A,
-        storageKey: 'imports/a/i1/source',
-        errorReportKey: 'imports/a/i1/errors',
-      },
-    ]);
+  it('clears references even when storage objects are already absent', async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        candidate('i1', {
+          errorReportKey: 'imports/i1/errors',
+        }),
+      ])
+      .mockResolvedValue([]);
+
+    const update = vi.fn(async () => ({}));
+
     const storage = {
       exists: vi.fn(async () => false),
       delete: vi.fn(async () => undefined),
     };
-    const update = vi.fn();
+
     const auditPort = audit();
 
     const processor = createImportFilePurgeProcessor({
@@ -170,9 +205,196 @@ describe('import file purge processor', () => {
 
     await processor({} as never);
 
-    expect(storage.delete).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
-    expect(auditPort.record).not.toHaveBeenCalled();
+    expect(storage.exists).not.toHaveBeenCalled();
+    expect(storage.delete).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'i1', organizationId: ORG_A },
+        data: {
+          storageKey: null,
+          errorReportKey: null,
+        },
+      }),
+    );
+
+    expect(auditPort.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actionType: 'IMPORT_FILES_PURGED',
+        metadata: { count: 1, retentionDays: 7 },
+      }),
+    );
+  });
+
+  it('continues processing after a file deletion failure', async () => {
+    const candidates = [
+      candidate('i1'),
+      candidate('i2'),
+    ];
+
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce(candidates)
+      .mockResolvedValue([]);
+
+    const update = vi.fn(async () => ({}));
+
+    const storage = {
+      delete: vi.fn(async (key: string) => {
+        if (key === 'imports/i1/source') {
+          throw new Error('Storage unavailable');
+        }
+      }),
+    };
+
+    const log = logger();
+    const auditPort = audit();
+
+    const processor = createImportFilePurgeProcessor({
+      client: { import: { findMany, update } } as unknown as PrismaClient,
+      storage: storage as unknown as PrivateStorage,
+      audit: auditPort as unknown as AuditPort,
+      clock: { now: () => NOW },
+      logger: log,
+      retentionDays: 7,
+    });
+
+    await processor({} as never);
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'i2', organizationId: ORG_A },
+        data: {
+          storageKey: null,
+          errorReportKey: null,
+        },
+      }),
+    );
+
+    expect(log.error).toHaveBeenCalled();
+
+    expect(auditPort.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actionType: 'IMPORT_FILES_PURGED',
+        metadata: { count: 1, retentionDays: 7 },
+      }),
+    );
+  });
+
+  it('does not count an import when the database reference update fails', async () => {
+    const candidates = [
+      candidate('i1'),
+      candidate('i2'),
+    ];
+
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce(candidates)
+      .mockResolvedValue([]);
+
+    const update = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Database unavailable'))
+      .mockResolvedValueOnce({});
+
+    const storage = {
+      delete: vi.fn(async () => undefined),
+    };
+
+    const log = logger();
+    const auditPort = audit();
+
+    const processor = createImportFilePurgeProcessor({
+      client: { import: { findMany, update } } as unknown as PrismaClient,
+      storage: storage as unknown as PrivateStorage,
+      audit: auditPort as unknown as AuditPort,
+      clock: { now: () => NOW },
+      logger: log,
+      retentionDays: 7,
+    });
+
+    await processor({} as never);
+
+    expect(storage.delete).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(log.error).toHaveBeenCalled();
+
+    expect(auditPort.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actionType: 'IMPORT_FILES_PURGED',
+        metadata: { count: 1, retentionDays: 7 },
+      }),
+    );
+  });
+
+  it('continues with subsequent batches using the cursor', async () => {
+    const firstBatch = Array.from(
+      { length: 100 },
+      (_, index) => candidate(`import-${String(index).padStart(3, '0')}`),
+    );
+
+    const secondBatch = [candidate('import-100')];
+
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce(firstBatch)
+      .mockResolvedValueOnce(secondBatch)
+      .mockResolvedValue([]);
+
+    const update = vi.fn(async () => ({}));
+    const storage = {
+      delete: vi.fn(async () => undefined),
+    };
+
+    const auditPort = audit();
+
+    const processor = createImportFilePurgeProcessor({
+      client: { import: { findMany, update } } as unknown as PrismaClient,
+      storage: storage as unknown as PrivateStorage,
+      audit: auditPort as unknown as AuditPort,
+      clock: { now: () => NOW },
+      logger: logger(),
+      retentionDays: 7,
+    });
+
+    await processor({} as never);
+
+    expect(findMany).toHaveBeenCalledTimes(3);
+    expect(storage.delete).toHaveBeenCalledTimes(101);
+    expect(update).toHaveBeenCalledTimes(101);
+
+    const secondQuery = findMany.mock.calls[1]?.[0] as {
+      take: number;
+      where: {
+        AND: Array<Record<string, unknown>>;
+      };
+    };
+
+    expect(secondQuery.take).toBe(100);
+
+    expect(secondQuery.where.AND).toContainEqual({
+      OR: [
+        { storageKey: { not: null } },
+        { errorReportKey: { not: null } },
+      ],
+    });
+
+    expect(secondQuery.where.AND).toContainEqual({
+      OR: [
+        { completedAt: { gt: completedAt } },
+        {
+          completedAt,
+          id: { gt: 'import-099' },
+        },
+      ],
+    });
+
+    expect(auditPort.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actionType: 'IMPORT_FILES_PURGED',
+        metadata: { count: 101, retentionDays: 7 },
+      }),
+    );
   });
 });
 

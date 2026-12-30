@@ -113,11 +113,19 @@ export function createImportProcessor(deps: ImportsProcessorDependencies): JobPr
 
   async function processRecord(job: Job, record: Import): Promise<void> {
     const organizationId = record.organizationId;
+    const storageKey = record.storageKey;
+
+    if (storageKey === null) {
+      throw new ImportFatalError(
+        'IMPORT_SOURCE_MISSING',
+        'The import source file is missing.',
+      );
+    }
 
     let source: Buffer;
 
     try {
-      source = await deps.storage.getBuffer(record.storageKey);
+      source = await deps.storage.getBuffer(storageKey);
     } catch (error) {
       if (error instanceof StorageObjectNotFoundError) {
         throw new ImportFatalError('IMPORT_SOURCE_MISSING', 'The import source file is missing.');

@@ -12,7 +12,7 @@ import type { InvitationAccountGateway } from '../../../src/shared/contracts/inv
 import { hashTokenWithPepper } from '../../../src/shared/crypto/token-hash.js';
 import { decryptMailToken } from '../../../src/shared/crypto/mail-token-encryption.js';
 import type { AuditPort } from '../../../src/shared/ports/audit.port.js';
-import type { ActorContext, AuthContext } from '../../../src/shared/types/actor-context.js';
+import type { ActorContext } from '../../../src/shared/types/actor-context.js';
 
 const PEPPER = 'invitation-pepper-at-least-32-characters';
 const MAIL_ENCRYPTION_KEY = Buffer.alloc(32, 7);
@@ -290,128 +290,6 @@ describe('InvitationService', () => {
     ).rejects.toMatchObject({ statusCode: 409, code: 'MEMBERSHIP_ALREADY_EXISTS' });
 
     expect(harness.invitations.create).not.toHaveBeenCalled();
-  });
-
-  it('rejects acceptance for a different email', async () => {
-    const harness = createHarness();
-    harness.invitations.findByTokenHash.mockResolvedValue(invitation());
-
-    await expect(
-      harness.service.accept({ ...ACTOR, userId: 'user-other' } as AuthContext, 'raw-token', {
-        ipAddress: null,
-        userAgent: null,
-      }),
-    ).rejects.toMatchObject({ statusCode: 403, code: 'INVITATION_EMAIL_MISMATCH' });
-
-    expect(harness.memberships.create).not.toHaveBeenCalled();
-  });
-
-  it('marks an expired invitation and rejects acceptance', async () => {
-    const harness = createHarness();
-    harness.invitations.findByTokenHash.mockResolvedValue(
-      invitation({ expiresAt: new Date('2026-05-01T00:00:00Z') }),
-    );
-
-    await expect(
-      harness.service.accept(ACTOR, 'raw-token', { ipAddress: null, userAgent: null }),
-    ).rejects.toMatchObject({ statusCode: 400, code: 'INVITATION_INVALID' });
-
-    expect(harness.invitations.markExpired).toHaveBeenCalledWith('org-1', 'invitation-1', {});
-    expect(harness.memberships.create).not.toHaveBeenCalled();
-  });
-
-  it('rejects a reused invitation', async () => {
-    const harness = createHarness();
-    harness.invitations.findByTokenHash.mockResolvedValue(
-      invitation({ status: 'ACCEPTED', acceptedAt: NOW }),
-    );
-
-    await expect(
-      harness.service.accept(ACTOR, 'raw-token', { ipAddress: null, userAgent: null }),
-    ).rejects.toMatchObject({ statusCode: 400 });
-
-    expect(harness.memberships.create).not.toHaveBeenCalled();
-  });
-
-  it('accepts idempotently and consumes the invitation for an active same-role member', async () => {
-    const harness = createHarness();
-    harness.invitations.findByTokenHash.mockResolvedValue(invitation());
-    harness.auth.getUser.mockResolvedValue({
-      id: ACTOR.userId,
-      email: 'invitee@example.test',
-      displayName: 'Invitee',
-      isActive: true,
-    });
-    harness.memberships.findByOrgAndUser.mockResolvedValue({
-      id: 'membership-existing',
-      organizationId: 'org-1',
-      userId: ACTOR.userId,
-      role: 'ANALYST',
-      status: 'ACTIVE',
-    });
-
-    await expect(
-      harness.service.accept(ACTOR, 'raw-token', { ipAddress: null, userAgent: null }),
-    ).resolves.toEqual({
-      membershipId: 'membership-existing',
-      organizationId: 'org-1',
-      role: 'ANALYST',
-    });
-
-    expect(harness.invitations.markAccepted).toHaveBeenCalledWith('org-1', 'invitation-1', NOW, {});
-    expect(harness.memberships.create).not.toHaveBeenCalled();
-  });
-
-  it('does not consume a pending invitation when the existing membership is incompatible', async () => {
-    const harness = createHarness();
-    harness.invitations.findByTokenHash.mockResolvedValue(invitation());
-    harness.auth.getUser.mockResolvedValue({
-      id: ACTOR.userId,
-      email: 'invitee@example.test',
-      displayName: 'Invitee',
-      isActive: true,
-    });
-    harness.memberships.findByOrgAndUser.mockResolvedValue({
-      id: 'membership-existing',
-      organizationId: 'org-1',
-      userId: ACTOR.userId,
-      role: 'VIEWER',
-      status: 'ACTIVE',
-    });
-
-    await expect(
-      harness.service.accept(ACTOR, 'raw-token', { ipAddress: null, userAgent: null }),
-    ).rejects.toMatchObject({ statusCode: 409, code: 'MEMBERSHIP_ALREADY_EXISTS' });
-
-    expect(harness.invitations.markAccepted).not.toHaveBeenCalled();
-    expect(harness.memberships.create).not.toHaveBeenCalled();
-  });
-
-  it('creates an ACTIVE membership and consumes the invitation atomically', async () => {
-    const harness = createHarness();
-    const pending = invitation();
-    harness.invitations.findByTokenHash.mockResolvedValue(pending);
-    harness.memberships.create.mockResolvedValue({ id: 'membership-new', role: 'ANALYST' });
-    harness.auth.getUser.mockResolvedValue({
-      id: 'user-invitee',
-      email: 'invitee@example.test',
-      displayName: 'Invitee',
-      isActive: true,
-    });
-
-    const accepted = await harness.service.accept(
-      { ...ACTOR, userId: 'user-invitee' } as AuthContext,
-      'raw-token',
-      { ipAddress: null, userAgent: null },
-    );
-
-    expect(harness.memberships.create).toHaveBeenCalledWith('org-1', 'user-invitee', 'ANALYST', {});
-    expect(harness.invitations.markAccepted).toHaveBeenCalledWith('org-1', 'invitation-1', NOW, {});
-    expect(accepted).toEqual({
-      membershipId: 'membership-new',
-      organizationId: 'org-1',
-      role: 'ANALYST',
-    });
   });
 
   describe('acceptWithToken', () => {

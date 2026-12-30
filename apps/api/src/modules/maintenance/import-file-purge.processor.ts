@@ -31,12 +31,21 @@ export function createImportFilePurgeProcessor(deps: ImportFilePurgeDependencies
       return;
     }
 
-    const cutoff = new Date(deps.clock.now().getTime() - deps.retentionDays * 24 * 60 * 60 * 1000);
+    const cutoff = new Date(
+      deps.clock.now().getTime() - deps.retentionDays * 24 * 60 * 60 * 1000,
+    );
+
     const purgedByOrganization = new Map<string, number>();
     let totalPurged = 0;
 
+    let cursor: { completedAt: Date; id: string } | null = null;
+
     for (let batch = 0; batch < MAX_PURGE_BATCHES; batch += 1) {
-      const candidates = await repository.findPurgeableFiles(cutoff, PURGE_BATCH_SIZE);
+      const candidates = await repository.findPurgeableFiles(
+        cutoff,
+        PURGE_BATCH_SIZE,
+        cursor,
+      );
 
       if (candidates.length === 0) {
         break;
@@ -46,54 +55,59 @@ export function createImportFilePurgeProcessor(deps: ImportFilePurgeDependencies
 
       for (const record of candidates) {
         try {
-          const sourceExists = await deps.storage.exists(record.storageKey);
-          const reportExists =
-            record.errorReportKey !== null
-              ? await deps.storage.exists(record.errorReportKey)
-              : false;
-
-          // Records stay selectable (storage_key is mandatory); skip those whose
-          // files are already gone so a purged import is never counted twice.
-          if (!sourceExists && !reportExists) {
-            continue;
+          if (record.storageKey !== null) {
+            await deps.storage.delete(record.storageKey);
           }
-
-          await deps.storage.delete(record.storageKey);
 
           if (record.errorReportKey !== null) {
             await deps.storage.delete(record.errorReportKey);
           }
+
+          await repository.update(record.organizationId, record.id, {
+            storageKey: null,
+            errorReportKey: null,
+          });
         } catch (error) {
           deps.logger.error(
-            { importId: record.id, organizationId: record.organizationId },
-            'Failed to delete import files; record left for the next run',
+            {
+              err: error,
+              importId: record.id,
+              organizationId: record.organizationId,
+            },
+            'Failed to purge import files; record left for the next run',
           );
-          void error;
-          continue;
-        }
 
-        if (record.errorReportKey !== null) {
-          await repository
-            .update(record.organizationId, record.id, { errorReportKey: null })
-            .catch(() => undefined);
+          continue;
         }
 
         batchPurged += 1;
         totalPurged += 1;
+
         purgedByOrganization.set(
           record.organizationId,
           (purgedByOrganization.get(record.organizationId) ?? 0) + 1,
         );
       }
 
-      deps.logger.info(
-        { batch: batch + 1, candidates: candidates.length, purged: batchPurged },
-        'Import file purge batch processed',
-      );
+      const lastCandidate = candidates[candidates.length - 1];
 
-      if (batchPurged === 0) {
+      if (lastCandidate === undefined) {
         break;
       }
+
+      cursor = {
+        completedAt: lastCandidate.completedAt,
+        id: lastCandidate.id,
+      };
+
+      deps.logger.info(
+        {
+          batch: batch + 1,
+          candidates: candidates.length,
+          purged: batchPurged,
+        },
+        'Import file purge batch processed',
+      );
     }
 
     for (const [organizationId, count] of purgedByOrganization) {

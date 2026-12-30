@@ -617,7 +617,7 @@ describe('organizations integration', () => {
     expect(storedMembership.status).toBe('DISABLED');
   });
 
-  it('creates, delivers, accepts once, and isolates invitations', async () => {
+  it('creates, delivers, and accepts an invitation through its public token', async () => {
     const tenant = await createTenant(client);
     const invitee = await createUser(client, { email: uniqueEmail('invitee') });
 
@@ -652,18 +652,11 @@ describe('organizations integration', () => {
       7 * 24 * 60 * 60 * 1000 - 1_000,
     );
 
-    const wrongUser = await createUser(client);
-    await expect(
-      harness.invitations.accept(
-        authFor(wrongUser, tenant.organization.id),
-        invitationToken,
-        METADATA,
-      ),
-    ).rejects.toMatchObject({ statusCode: 403, code: 'INVITATION_EMAIL_MISMATCH' });
-
-    const accepted = await harness.invitations.accept(
-      authFor(invitee, tenant.organization.id),
-      invitationToken,
+    const accepted = await harness.invitations.acceptWithToken(
+      {
+        token: invitationToken,
+        password: 'existing-invitee-password',
+      },
       METADATA,
     );
 
@@ -680,57 +673,14 @@ describe('organizations integration', () => {
     ).resolves.toMatchObject({ status: 'ACTIVE', role: 'ANALYST' });
 
     await expect(
-      harness.invitations.accept(
-        authFor(invitee, tenant.organization.id),
-        invitationToken,
+      harness.invitations.acceptWithToken(
+        {
+          token: invitationToken,
+          password: 'existing-invitee-password',
+        },
         METADATA,
       ),
     ).rejects.toMatchObject({ statusCode: 400, code: 'INVITATION_INVALID' });
-  });
-
-  it('accepts idempotently through the authenticated flow for an active same-role member', async () => {
-    const tenant = await createTenant(client);
-    const { token, invitationId } = await seedInvitation(tenant, tenant.user.email, 'OWNER');
-
-    const accepted = await harness.invitations.accept(
-      authFor(tenant.user, tenant.organization.id),
-      token,
-      METADATA,
-    );
-
-    expect(accepted).toEqual({
-      membershipId: tenant.membership.id,
-      organizationId: tenant.organization.id,
-      role: 'OWNER',
-    });
-    await expect(
-      client.invitation.findUniqueOrThrow({ where: { id: invitationId } }),
-    ).resolves.toMatchObject({ status: 'ACCEPTED' });
-    await expect(
-      client.membership.findUniqueOrThrow({
-        where: {
-          organizationId_userId: {
-            organizationId: tenant.organization.id,
-            userId: tenant.user.id,
-          },
-        },
-      }),
-    ).resolves.toMatchObject({ role: 'OWNER', status: 'ACTIVE' });
-    expect(await client.session.count({ where: { userId: tenant.user.id } })).toBe(0);
-  });
-
-  it('keeps the authenticated invitation PENDING when the membership role is incompatible', async () => {
-    const tenant = await createTenant(client);
-    const { token, invitationId } = await seedInvitation(tenant, tenant.user.email, 'VIEWER');
-
-    await expect(
-      harness.invitations.accept(authFor(tenant.user, tenant.organization.id), token, METADATA),
-    ).rejects.toMatchObject({ statusCode: 409, code: 'MEMBERSHIP_ALREADY_EXISTS' });
-
-    await expect(
-      client.invitation.findUniqueOrThrow({ where: { id: invitationId } }),
-    ).resolves.toMatchObject({ status: 'PENDING' });
-    expect(await client.session.count({ where: { userId: tenant.user.id } })).toBe(0);
   });
 
   it('rejects expired and revoked invitations', async () => {
@@ -751,12 +701,14 @@ describe('organizations integration', () => {
     });
 
     await expect(
-      harness.invitations.accept(
-        authFor(expiredUser, tenant.organization.id),
-        expiredToken,
+      harness.invitations.acceptWithToken(
+        {
+          token: expiredToken,
+          password: 'expired-invitation-password',
+        },
         METADATA,
       ),
-    ).rejects.toMatchObject({ statusCode: 400 });
+    ).rejects.toMatchObject({ statusCode: 400, code: 'INVITATION_INVALID' });
 
     await expect(
       client.invitation.findUniqueOrThrow({ where: { id: expired.id } }),
@@ -771,12 +723,14 @@ describe('organizations integration', () => {
     await harness.invitations.revoke(actorFor(tenant), revoked.id, METADATA);
 
     await expect(
-      harness.invitations.accept(
-        authFor(revokedUser, tenant.organization.id),
-        revokedToken,
+      harness.invitations.acceptWithToken(
+        {
+          token: revokedToken,
+          password: 'revoked-invitation-password',
+        },
         METADATA,
       ),
-    ).rejects.toMatchObject({ statusCode: 400 });
+    ).rejects.toMatchObject({ statusCode: 400, code: 'INVITATION_INVALID' });
   });
 
   it('provisions a new account, membership and session from a public invitation token', async () => {

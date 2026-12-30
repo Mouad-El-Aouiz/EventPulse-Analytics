@@ -360,7 +360,7 @@ CREATE TABLE "imports" (
     "idempotency_key" CHAR(64) NOT NULL,
     "duplicate_strategy" "duplicate_strategy" NOT NULL,
     "original_filename" VARCHAR(255) NOT NULL,
-    "storage_key" TEXT NOT NULL,
+    "storage_key" TEXT,
     "preview_metadata" JSONB,
     "error_report_key" TEXT,
     "total_rows" INTEGER NOT NULL DEFAULT 0,

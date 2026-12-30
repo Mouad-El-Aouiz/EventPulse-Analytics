@@ -123,19 +123,12 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  if (
-    error instanceof Error &&
-    error.message.startsWith('Bootstrap refused:')
-  ) {
-    console.error(error.message);
-  } else {
-    const code =
-      typeof error === 'object' && error !== null && 'code' in error
-        ? String(error.code)
-        : undefined;
+  console.error('BOOTSTRAP ADMIN ERROR:');
 
-    console.error('Bootstrap failed. Check the database connection and input values.');
-    if (code) console.error(`Error code: ${code}`);
+  if (error instanceof Error) {
+    console.error(error.stack ?? error.message);
+  } else {
+    console.error(error);
   }
 
   process.exitCode = 1;

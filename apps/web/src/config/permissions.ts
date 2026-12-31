@@ -62,12 +62,4 @@ export function can(role: Role | null | undefined, capability: Capability): bool
   return role === null || role === undefined ? false : MATRIX[capability].includes(role);
 }
 
-export function canAny(role: Role | null | undefined, capabilities: Capability[]): boolean {
-  return capabilities.some((capability) => can(role, capability));
-}
-
-export function hasCapability(role: Role | null | undefined, capability: Capability): boolean {
-  return can(role, capability);
-}
-
 export { ALL_ROLES, ADMIN_ROLES, OPERATIONAL_ROLES, REPORT_ROLES };

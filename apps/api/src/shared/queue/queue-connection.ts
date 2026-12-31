@@ -34,7 +34,3 @@ export function queueConnectionOptions(): ConnectionOptions {
 
   return connectionOptionsFromUrl(env.REDIS_URL);
 }
-
-export function isQueueConfigured(): boolean {
-  return env.REDIS_URL !== undefined;
-}

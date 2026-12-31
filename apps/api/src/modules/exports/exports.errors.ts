@@ -40,14 +40,6 @@ export function exportLinkInvalidError(): AppError {
   });
 }
 
-export function exportScopeInvalidError(detail: string): AppError {
-  return new AppError('Invalid export scope', {
-    statusCode: 400,
-    code: 'EXP_SCOPE_INVALID',
-    publicDetail: detail,
-  });
-}
-
 export function exportQueueUnavailableError(): AppError {
   return new AppError('Export queue unavailable', {
     statusCode: 503,

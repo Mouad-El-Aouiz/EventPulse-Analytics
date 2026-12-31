@@ -1,5 +1,5 @@
 import type { Gender } from '@/types/domain';
-import type { ParticipantUpdatePayload, ParticipantWritePayload } from '../participants.types';
+import type { ParticipantWritePayload } from '../participants.types';
 
 export interface ParticipantFormValues {
   firstName: string;
@@ -149,8 +149,4 @@ export function participantFieldErrors(fieldErrors: Record<string, string>): Par
   }
 
   return errors;
-}
-
-export function participantUpdatePayload(values: ParticipantFormValues): ParticipantUpdatePayload {
-  return buildParticipantPayload(values);
 }

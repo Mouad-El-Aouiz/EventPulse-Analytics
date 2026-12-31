@@ -1,14 +1,6 @@
 import type { Role } from '@/types/domain';
 import type { MembershipView } from '@/features/organizations/organizations.types';
 
-const ROLE_RANK: Record<Role, number> = {
-  VIEWER: 1,
-  ANALYST: 2,
-  EVENT_MANAGER: 3,
-  ADMIN: 4,
-  OWNER: 5,
-};
-
 const ASSIGNABLE_ROLES: Record<Role, Role[]> = {
   OWNER: ['OWNER', 'ADMIN', 'EVENT_MANAGER', 'ANALYST', 'VIEWER'],
   ADMIN: ['ADMIN', 'EVENT_MANAGER', 'ANALYST', 'VIEWER'],
@@ -19,10 +11,6 @@ const ASSIGNABLE_ROLES: Record<Role, Role[]> = {
 
 export function assignableRoles(actorRole: Role): Role[] {
   return ASSIGNABLE_ROLES[actorRole];
-}
-
-export function roleRank(role: Role): number {
-  return ROLE_RANK[role];
 }
 
 export function isOrganizationAdmin(role: Role): boolean {
@@ -52,21 +40,4 @@ export function wouldRemoveLastOwner(
   nextStatus: MembershipView['status'],
 ): boolean {
   return isLastActiveOwner(members, member) && (nextRole !== 'OWNER' || nextStatus !== 'ACTIVE');
-}
-
-export function membershipChangeError(
-  members: MembershipView[],
-  member: MembershipView,
-  nextRole: Role,
-  nextStatus: MembershipView['status'],
-): string | null {
-  if (nextRole === member.role && nextStatus === member.status) {
-    return 'Aucune modification à enregistrer.';
-  }
-
-  if (wouldRemoveLastOwner(members, member, nextRole, nextStatus)) {
-    return 'L’organisation doit conserver au moins un propriétaire actif.';
-  }
-
-  return null;
 }

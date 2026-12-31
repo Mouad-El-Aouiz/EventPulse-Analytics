@@ -219,9 +219,7 @@ describe('createWorkerRuntime', () => {
         resolveProcessor: () => undefined,
         logger: fakeLogger(),
       }),
-    ).rejects.toThrow(
-      `Worker ${QUEUE_NAMES.exports} failed to become ready`,
-    );
+    ).rejects.toThrow(`Worker ${QUEUE_NAMES.exports} failed to become ready`);
 
     expect(workers).toHaveLength(4);
     expect(workers.every((worker) => worker.closed)).toBe(true);
@@ -236,9 +234,7 @@ describe('createWorkerRuntime', () => {
         resolveProcessor: () => undefined,
         logger: fakeLogger(),
       }),
-    ).rejects.toThrow(
-      `Failed to initialize worker ${QUEUE_NAMES.maintenance}`,
-    );
+    ).rejects.toThrow(`Failed to initialize worker ${QUEUE_NAMES.maintenance}`);
 
     expect(workers).toHaveLength(2);
     expect(workers.every((worker) => worker.closed)).toBe(true);
@@ -265,8 +261,6 @@ describe('createWorkerRuntime', () => {
     expect(runtime.workers).toHaveLength(1);
     expect(workers).toHaveLength(1);
     expect(workers[0]?.name).toBe(QUEUE_NAMES.invitations);
-    expect(workers[0]?.options.concurrency).toBe(
-      env.WORKER_INVITATIONS_CONCURRENCY,
-    );
+    expect(workers[0]?.options.concurrency).toBe(env.WORKER_INVITATIONS_CONCURRENCY);
   });
 });

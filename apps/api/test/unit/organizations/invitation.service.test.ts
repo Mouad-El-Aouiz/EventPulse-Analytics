@@ -245,24 +245,18 @@ describe('InvitationService', () => {
       stored.id,
     );
 
-    expect(createInput.tokenHash).toBe(
-      hashTokenWithPepper(decryptedToken, PEPPER),
-    );
+    expect(createInput.tokenHash).toBe(hashTokenWithPepper(decryptedToken, PEPPER));
 
     expect(createInput.tokenHash).not.toBe(decryptedToken);
 
-    expect(createInput.expiresAt).toEqual(
-      new Date('2026-06-08T12:00:00Z'),
-    );
+    expect(createInput.expiresAt).toEqual(new Date('2026-06-08T12:00:00Z'));
 
     expect(outboxInput.invitationId).toBe(stored.id);
     expect(outboxInput.tokenCiphertext).not.toContain(decryptedToken);
 
     expect(harness.invitations.createMailOutbox).toHaveBeenCalledTimes(1);
 
-    expect(
-      harness.invitations.create.mock.calls[0]?.[1],
-    ).toBe(
+    expect(harness.invitations.create.mock.calls[0]?.[1]).toBe(
       harness.invitations.createMailOutbox.mock.calls[0]?.[1],
     );
 

@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 
 const POSTGRES_PROTOCOLS = new Set(['postgres:', 'postgresql:']);
@@ -109,7 +108,6 @@ export const envSchema = z
     PASSWORD_RESET_TOKEN_PEPPER: secretSchema,
     INVITATION_TOKEN_PEPPER: secretSchema,
 
-
     REFRESH_SLIDING_TTL_SECONDS: z.coerce
       .number()
       .int()
@@ -153,14 +151,12 @@ export const envSchema = z
 
     REDIS_KEY_PREFIX: z.string().min(1).max(64).default('eventpulse'),
 
-    // --- Phase 4C: queues, worker, storage, imports, analytics -------------
+    // --- Workers, queues, storage, imports, analytics, and exports -------------
 
     // BullMQ uses a prefix distinct from the rate-limit keys so that a queue
     // flush can never erase authentication throttling state (and vice versa).
     QUEUE_PREFIX: z.string().min(1).max(64).default('eventpulse:jobs'),
-    WORKER_ROLE: z
-      .enum(['imports', 'exports', 'maintenance', 'invitations', 'all'])
-      .default('all'),
+    WORKER_ROLE: z.enum(['imports', 'exports', 'maintenance', 'invitations', 'all']).default('all'),
     WORKER_IMPORTS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
     WORKER_EXPORTS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
     WORKER_MAINTENANCE_CONCURRENCY: z.coerce.number().int().min(1).max(5).default(1),
@@ -177,18 +173,13 @@ export const envSchema = z
     IMPORT_MAX_ROWS: z.coerce.number().int().min(1).max(200_000).default(50_000),
     IMPORT_SCHEMA_VERSION: z.string().min(1).max(16).default('1'),
 
-    // Import file retention is not defined. The purge job stays disabled
-    // until an operator explicitly sets this value.
+    // Optional retention policy. When configured, the maintenance scheduler enables
+    // daily cleanup of source and error-report files for completed or failed imports.
     IMPORT_FILE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional(),
 
     EXPORT_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
     MAINTENANCE_SESSION_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
-    MAINTENANCE_PASSWORD_RESET_RETENTION_DAYS: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(3650)
-      .default(7),
+    MAINTENANCE_PASSWORD_RESET_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(7),
 
     ANALYTICS_MAX_COMPARE_EVENTS: z.coerce.number().int().min(2).max(50).default(10),
 
@@ -218,10 +209,7 @@ export const envSchema = z
     // Optional outside production: a development-only key is supplied below.
     MAIL_ENCRYPTION_KEY: z
       .string()
-      .regex(
-        /^[A-Za-z0-9+/]{43}=$/,
-        'MAIL_ENCRYPTION_KEY must be a base64-encoded 32-byte key',
-      )
+      .regex(/^[A-Za-z0-9+/]{43}=$/, 'MAIL_ENCRYPTION_KEY must be a base64-encoded 32-byte key')
       .optional(),
 
     // Resend email provider configuration.
@@ -337,21 +325,13 @@ export const envSchema = z
       }
     }
 
-    const mailConfig = [
-      value.RESEND_API_KEY,
-      value.MAIL_FROM,
-      value.WEB_APP_URL,
-    ];
+    const mailConfig = [value.RESEND_API_KEY, value.MAIL_FROM, value.WEB_APP_URL];
 
-    const configuredMailFields = mailConfig.filter(
-      (field) => field !== undefined,
-    ).length;
+    const configuredMailFields = mailConfig.filter((field) => field !== undefined).length;
 
-    const mailConfigurationRequired =
-      value.NODE_ENV === 'production' && configuredMailFields !== 3;
+    const mailConfigurationRequired = value.NODE_ENV === 'production' && configuredMailFields !== 3;
 
-    const partialMailConfiguration =
-      configuredMailFields > 0 && configuredMailFields < 3;
+    const partialMailConfiguration = configuredMailFields > 0 && configuredMailFields < 3;
 
     if (mailConfigurationRequired || partialMailConfiguration) {
       for (const [name, field] of [
@@ -435,12 +415,9 @@ export const envSchema = z
       ...value,
       JWT_ACCESS_SECRET: value.JWT_ACCESS_SECRET ?? DEVELOPMENT_JWT_SECRET,
       REFRESH_TOKEN_PEPPER: value.REFRESH_TOKEN_PEPPER ?? DEVELOPMENT_REFRESH_PEPPER,
-      PASSWORD_RESET_TOKEN_PEPPER:
-        value.PASSWORD_RESET_TOKEN_PEPPER ?? DEVELOPMENT_RESET_PEPPER,
-      INVITATION_TOKEN_PEPPER:
-        value.INVITATION_TOKEN_PEPPER ?? DEVELOPMENT_INVITATION_PEPPER,
-      MAIL_ENCRYPTION_KEY:
-        value.MAIL_ENCRYPTION_KEY ?? DEVELOPMENT_MAIL_ENCRYPTION_KEY,
+      PASSWORD_RESET_TOKEN_PEPPER: value.PASSWORD_RESET_TOKEN_PEPPER ?? DEVELOPMENT_RESET_PEPPER,
+      INVITATION_TOKEN_PEPPER: value.INVITATION_TOKEN_PEPPER ?? DEVELOPMENT_INVITATION_PEPPER,
+      MAIL_ENCRYPTION_KEY: value.MAIL_ENCRYPTION_KEY ?? DEVELOPMENT_MAIL_ENCRYPTION_KEY,
       CORS_ALLOWED_ORIGINS: value.CORS_ALLOWED_ORIGINS ?? DEVELOPMENT_CORS_ORIGINS,
       AUTH_COOKIE_SECURE: value.AUTH_COOKIE_SECURE ?? nodeEnv === 'production',
     };

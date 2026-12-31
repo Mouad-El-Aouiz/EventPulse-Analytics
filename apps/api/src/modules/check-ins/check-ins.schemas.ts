@@ -11,7 +11,7 @@ export const CHECK_IN_REASONS = [
   'EVENT_NOT_FOUND',
   'EVENT_CANCELLED',
 ] as const;
-export const CHECK_IN_SOURCES = ['MANUAL', 'CSV', 'INGESTION_API'] as const;
+export const CHECK_IN_SOURCES = ['MANUAL', 'CSV'] as const;
 
 const dateSchema = z
   .string()

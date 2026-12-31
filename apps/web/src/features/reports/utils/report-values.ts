@@ -1,10 +1,4 @@
-import type {
-  EventStatus,
-  EventType,
-  ExportFormat,
-  ExportStatus,
-  ReportType,
-} from '@/types/domain';
+import type { EventStatus, EventType, ExportStatus, ReportType } from '@/types/domain';
 
 export const REPORT_TYPES: ReportType[] = [
   'EVENT_PERFORMANCE',
@@ -21,8 +15,6 @@ export const EXPORT_STATUSES_REPORT: ExportStatus[] = [
   'FAILED',
   'EXPIRED',
 ];
-
-export const EXPORT_FORMATS_REPORT: ExportFormat[] = ['CSV', 'XLSX', 'PDF'];
 
 export const EVENT_TYPES_REPORT: EventType[] = [
   'EXHIBITION',

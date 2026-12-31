@@ -83,7 +83,7 @@ describe('check-in list filters', () => {
       {
         status: 'INVALID',
         reason: 'DUPLICATE',
-        source: 'INGESTION_API',
+        source: 'CSV',
         from: '2026-03-01',
         to: '2026-03-31',
         sort: '-createdAt',
@@ -97,7 +97,7 @@ describe('check-in list filters', () => {
       participantId: PARTICIPANT_ID,
       status: ['INVALID'],
       reason: ['DUPLICATE'],
-      source: ['INGESTION_API'],
+      source: ['CSV'],
       from: '2026-03-01T00:00:00.000Z',
       to: '2026-04-01T00:00:00.000Z',
       sort: '-createdAt',

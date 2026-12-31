@@ -22,7 +22,7 @@ import { OrganizationService } from '../../src/modules/organizations/services/or
 import { hashTokenWithPepper } from '../../src/shared/crypto/token-hash.js';
 import type { MembershipSessionGuard } from '../../src/shared/contracts/membership-session-guard.js';
 import { decryptMailToken } from '../../src/shared/crypto/mail-token-encryption.js';
-import type { ActorContext, AuthContext } from '../../src/shared/types/actor-context.js';
+import type { ActorContext } from '../../src/shared/types/actor-context.js';
 import { createTestClient } from './helpers/database.js';
 import {
   createEvent,
@@ -157,16 +157,6 @@ function actorFor(tenant: Tenant, role: ActorContext['role'] = 'OWNER'): ActorCo
   };
 }
 
-function authFor(user: User, organizationId: string): AuthContext {
-  return {
-    userId: user.id,
-    sessionId: 'integration-session',
-    organizationId,
-    roleHint: 'VIEWER',
-    tokenId: 'integration-token',
-  };
-}
-
 async function addMember(
   tenant: Tenant,
   role: ActorContext['role'],
@@ -260,7 +250,7 @@ class GatedMembershipSessionGuard implements MembershipSessionGuard {
       beforeLock?: () => Promise<void>;
       afterLock?: () => Promise<void>;
     },
-  ) { }
+  ) {}
 
   async lockActiveMembership(
     userId: string,
@@ -310,22 +300,22 @@ async function runOrderedRace<T>(
     operationOrganizations: new GatedOrganizationRepository(
       order === 'operation-first'
         ? {
-          afterLock: async () => {
-            operationLocked.resolve();
-            await release.promise;
-          },
-        }
+            afterLock: async () => {
+              operationLocked.resolve();
+              await release.promise;
+            },
+          }
         : { beforeLock: () => operationAttempting.resolve() },
     ),
     demotionOrganizations: new GatedOrganizationRepository(
       order === 'operation-first'
         ? { beforeLock: () => demotionAttempting.resolve() }
         : {
-          afterLock: async () => {
-            demotionLocked.resolve();
-            await release.promise;
+            afterLock: async () => {
+              demotionLocked.resolve();
+              await release.promise;
+            },
           },
-        },
     ),
   });
 
@@ -643,9 +633,7 @@ describe('organizations integration', () => {
     expect(outbox.status).toBe('PENDING');
     expect(outbox.tokenCiphertext).not.toContain(invitationToken);
 
-    expect(stored.tokenHash).toBe(
-      hashTokenWithPepper(invitationToken, INVITATION_PEPPER),
-    );
+    expect(stored.tokenHash).toBe(hashTokenWithPepper(invitationToken, INVITATION_PEPPER));
 
     expect(stored.tokenHash).not.toBe(invitationToken);
     expect(stored.expiresAt.getTime() - stored.createdAt.getTime()).toBeGreaterThanOrEqual(
@@ -1151,13 +1139,9 @@ describe('organizations integration', () => {
       attempts: 0,
     });
 
-    expect(stored.tokenHash).toBe(
-      hashTokenWithPepper(token, INVITATION_PEPPER),
-    );
+    expect(stored.tokenHash).toBe(hashTokenWithPepper(token, INVITATION_PEPPER));
 
     expect(stored.tokenHash).not.toBe(token);
     expect(outbox.tokenCiphertext).not.toContain(token);
   });
-
-
 });

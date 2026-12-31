@@ -1,4 +1,3 @@
-
 import { Ban, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableShell, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
@@ -80,8 +79,8 @@ export function InvitationsTable({
               <Td>
                 <div className="flex flex-wrap justify-end gap-2">
                   {canResend &&
-                    invitation.status === 'PENDING' &&
-                    invitation.mailStatus === 'FAILED' ? (
+                  invitation.status === 'PENDING' &&
+                  invitation.mailStatus === 'FAILED' ? (
                     <Button
                       type="button"
                       variant="secondary"
@@ -112,7 +111,8 @@ export function InvitationsTable({
                   ) : null}
 
                   {invitation.status !== 'PENDING' ||
-                    (!canResend || invitation.mailStatus !== 'FAILED') ? (
+                  !canResend ||
+                  invitation.mailStatus !== 'FAILED' ? (
                     invitation.status !== 'PENDING' ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : null

@@ -123,15 +123,11 @@ export function AdminMembersPage() {
     setCreateError(null);
     createInvitationMutation.mutate(payload, {
       onSuccess: () => {
-        notifySuccess(
-          `L’invitation pour ${payload.email} a été créée et mise en file d’envoi.`,
-        );
+        notifySuccess(`L’invitation pour ${payload.email} a été créée et mise en file d’envoi.`);
         setInviteOpen(false);
       },
       onError: (error) => {
-        setCreateError(
-          getAdminErrorMessage(error, 'L’invitation n’a pas pu être créée.'),
-        );
+        setCreateError(getAdminErrorMessage(error, 'L’invitation n’a pas pu être créée.'));
       },
     });
   }
@@ -158,14 +154,10 @@ export function AdminMembersPage() {
 
     resendInvitationMutation.mutate(invitation.id, {
       onSuccess: () => {
-        notifySuccess(
-          `Le renvoi de l’invitation à ${invitation.email} a été mis en file d’envoi.`,
-        );
+        notifySuccess(`Le renvoi de l’invitation à ${invitation.email} a été mis en file d’envoi.`);
       },
       onError: (error) => {
-        setResendError(
-          getAdminErrorMessage(error, 'Le renvoi de l’invitation a échoué.'),
-        );
+        setResendError(getAdminErrorMessage(error, 'Le renvoi de l’invitation a échoué.'));
       },
     });
   }
@@ -335,10 +327,7 @@ export function AdminMembersPage() {
               <>
                 {resendError !== null && (
                   <div className="px-5 pb-4">
-                    <ErrorState
-                      title="Échec du renvoi"
-                      message={resendError}
-                    />
+                    <ErrorState title="Échec du renvoi" message={resendError} />
                   </div>
                 )}
 

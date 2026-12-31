@@ -26,7 +26,7 @@ const TRANSACTION_STATUSES = [
   'PARTIALLY_REFUNDED',
   'REFUNDED',
 ] as const;
-const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'INGESTION_API', 'PARTNER', 'OTHER'] as const;
+const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'PARTNER', 'OTHER'] as const;
 const SOURCE_BUCKETS = [...REGISTRATION_SOURCES, 'UNKNOWN'] as const;
 
 export function round2(value: number): number {

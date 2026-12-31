@@ -119,23 +119,25 @@ describe('import file purge processor', () => {
       candidate('i2'),
     ];
 
-    const findMany = vi
-      .fn()
-      .mockResolvedValueOnce(candidates)
-      .mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValueOnce(candidates).mockResolvedValue([]);
 
-    const update = vi.fn(async ({ where, data }: {
-      where: { id: string };
-      data: { storageKey: null; errorReportKey: null };
-    }) => {
-      expect(data).toEqual({
-        storageKey: null,
-        errorReportKey: null,
-      });
+    const update = vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: { storageKey: null; errorReportKey: null };
+      }) => {
+        expect(data).toEqual({
+          storageKey: null,
+          errorReportKey: null,
+        });
 
-      sequence.push(`clear:${where.id}`);
-      return {};
-    });
+        sequence.push(`clear:${where.id}`);
+        return {};
+      },
+    );
 
     const storage = {
       delete: vi.fn(async (key: string) => {
@@ -226,15 +228,9 @@ describe('import file purge processor', () => {
   });
 
   it('continues processing after a file deletion failure', async () => {
-    const candidates = [
-      candidate('i1'),
-      candidate('i2'),
-    ];
+    const candidates = [candidate('i1'), candidate('i2')];
 
-    const findMany = vi
-      .fn()
-      .mockResolvedValueOnce(candidates)
-      .mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValueOnce(candidates).mockResolvedValue([]);
 
     const update = vi.fn(async () => ({}));
 
@@ -282,15 +278,9 @@ describe('import file purge processor', () => {
   });
 
   it('does not count an import when the database reference update fails', async () => {
-    const candidates = [
-      candidate('i1'),
-      candidate('i2'),
-    ];
+    const candidates = [candidate('i1'), candidate('i2')];
 
-    const findMany = vi
-      .fn()
-      .mockResolvedValueOnce(candidates)
-      .mockResolvedValue([]);
+    const findMany = vi.fn().mockResolvedValueOnce(candidates).mockResolvedValue([]);
 
     const update = vi
       .fn()
@@ -328,9 +318,8 @@ describe('import file purge processor', () => {
   });
 
   it('continues with subsequent batches using the cursor', async () => {
-    const firstBatch = Array.from(
-      { length: 100 },
-      (_, index) => candidate(`import-${String(index).padStart(3, '0')}`),
+    const firstBatch = Array.from({ length: 100 }, (_, index) =>
+      candidate(`import-${String(index).padStart(3, '0')}`),
     );
 
     const secondBatch = [candidate('import-100')];
@@ -373,10 +362,7 @@ describe('import file purge processor', () => {
     expect(secondQuery.take).toBe(100);
 
     expect(secondQuery.where.AND).toContainEqual({
-      OR: [
-        { storageKey: { not: null } },
-        { errorReportKey: { not: null } },
-      ],
+      OR: [{ storageKey: { not: null } }, { errorReportKey: { not: null } }],
     });
 
     expect(secondQuery.where.AND).toContainEqual({

@@ -1,9 +1,4 @@
-
-import {
-  createCipheriv,
-  createDecipheriv,
-  randomBytes,
-} from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
@@ -38,10 +33,7 @@ export function encryptMailToken(
 
   cipher.setAAD(Buffer.from(invitationId, 'utf8'));
 
-  const encrypted = Buffer.concat([
-    cipher.update(token, 'utf8'),
-    cipher.final(),
-  ]);
+  const encrypted = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
 
   return {
     ciphertext: encrypted.toString('base64'),
@@ -60,11 +52,7 @@ export function decryptMailToken(
   const iv = Buffer.from(encrypted.iv, 'hex');
   const authTag = Buffer.from(encrypted.authTag, 'hex');
 
-  if (
-    iv.length !== IV_LENGTH ||
-    authTag.length !== AUTH_TAG_LENGTH ||
-    !invitationId
-  ) {
+  if (iv.length !== IV_LENGTH || authTag.length !== AUTH_TAG_LENGTH || !invitationId) {
     throw new Error('Invalid encrypted mail token');
   }
 
@@ -80,4 +68,3 @@ export function decryptMailToken(
 
   return decrypted.toString('utf8');
 }
-

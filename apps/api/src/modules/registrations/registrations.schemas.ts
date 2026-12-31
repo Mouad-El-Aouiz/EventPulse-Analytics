@@ -2,13 +2,7 @@ import { z } from 'zod';
 
 export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'WAITLISTED'] as const;
 
-export const REGISTRATION_SOURCES = [
-  'MANUAL',
-  'IMPORT',
-  'INGESTION_API',
-  'PARTNER',
-  'OTHER',
-] as const;
+export const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'PARTNER', 'OTHER'] as const;
 
 const dateSchema = z
   .string()

@@ -31,4 +31,5 @@ export interface ApiProblemDetails {
   code: string;
   requestId?: string;
   errors?: ApiValidationIssue[];
+  extensions?: Readonly<Record<string, unknown>>;
 }

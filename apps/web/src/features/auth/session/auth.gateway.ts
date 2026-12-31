@@ -1,10 +1,6 @@
 import { apiClient } from '@/lib/api/client';
 import type { RefreshSessionResult } from '@/lib/api/refresh';
-import {
-  authApi,
-  type AcceptInvitationPayload,
-  type AuthSession,
-} from '../api/auth.api';
+import { authApi, type AcceptInvitationPayload, type AuthSession } from '../api/auth.api';
 import type { AuthResponse, LoginCredentials, MeResponse } from '../auth.types';
 
 export interface AuthGateway {

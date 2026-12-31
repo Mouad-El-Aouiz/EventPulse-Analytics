@@ -1,4 +1,5 @@
 import { AppError } from '../../errors/app-error.js';
+import type { AuthOrganizationView } from './auth.types.js';
 
 export const AUTH_INVALID_CREDENTIALS = 'AUTH_INVALID_CREDENTIALS';
 export const AUTH_TOKEN_MISSING = 'AUTH_TOKEN_MISSING';
@@ -90,11 +91,16 @@ export function noActiveMembershipError(): AppError {
   });
 }
 
-export function organizationRequiredError(): AppError {
+export function organizationRequiredError(
+  organizations: readonly AuthOrganizationView[],
+): AppError {
   return new AppError('Organization selection required', {
     statusCode: 409,
     code: AUTH_ORGANIZATION_REQUIRED,
     publicDetail: 'An organization must be selected.',
+    extensions: {
+      organizations,
+    },
   });
 }
 

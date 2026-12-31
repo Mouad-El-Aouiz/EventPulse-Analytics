@@ -7,7 +7,7 @@ export type EventStatus =
 
 export type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'WAITLISTED';
 
-export type RegistrationSource = 'MANUAL' | 'IMPORT' | 'INGESTION_API' | 'PARTNER' | 'OTHER';
+export type RegistrationSource = 'MANUAL' | 'IMPORT' | 'PARTNER' | 'OTHER';
 
 export type TransactionType = 'TICKET' | 'BOOTH';
 
@@ -26,7 +26,7 @@ export type CheckInReason =
   | 'EVENT_NOT_FOUND'
   | 'EVENT_CANCELLED';
 
-export type CheckInSource = 'MANUAL' | 'CSV' | 'INGESTION_API';
+export type CheckInSource = 'MANUAL' | 'CSV';
 
 export type Gender = 'FEMALE' | 'MALE' | 'NON_BINARY' | 'UNDISCLOSED' | 'UNKNOWN';
 

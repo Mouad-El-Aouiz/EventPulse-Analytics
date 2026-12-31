@@ -16,9 +16,8 @@ export interface ImportFilePurgeDependencies {
   audit: AuditPort;
   clock: Clock;
   logger: Logger;
-  // Undefined until the Phase 1 open decision on import file retention is
-  // taken; in that case the processor is a no-op and the scheduler never
-  // enqueues it (see maintenance-scheduler.ts).
+  // Without a retention value, the processor skips cleanup and the scheduler
+  // does not register the recurring purge job.
   retentionDays: number | undefined;
 }
 
@@ -31,9 +30,7 @@ export function createImportFilePurgeProcessor(deps: ImportFilePurgeDependencies
       return;
     }
 
-    const cutoff = new Date(
-      deps.clock.now().getTime() - deps.retentionDays * 24 * 60 * 60 * 1000,
-    );
+    const cutoff = new Date(deps.clock.now().getTime() - deps.retentionDays * 24 * 60 * 60 * 1000);
 
     const purgedByOrganization = new Map<string, number>();
     let totalPurged = 0;
@@ -41,11 +38,7 @@ export function createImportFilePurgeProcessor(deps: ImportFilePurgeDependencies
     let cursor: { completedAt: Date; id: string } | null = null;
 
     for (let batch = 0; batch < MAX_PURGE_BATCHES; batch += 1) {
-      const candidates = await repository.findPurgeableFiles(
-        cutoff,
-        PURGE_BATCH_SIZE,
-        cursor,
-      );
+      const candidates = await repository.findPurgeableFiles(cutoff, PURGE_BATCH_SIZE, cursor);
 
       if (candidates.length === 0) {
         break;

@@ -229,7 +229,7 @@ beforeAll(async () => {
   });
   await client.registration.update({
     where: { id: reg4.id },
-    data: { source: 'INGESTION_API' },
+    data: { source: 'OTHER' },
   });
   await createRegistration(client, {
     organizationId: organization.id,

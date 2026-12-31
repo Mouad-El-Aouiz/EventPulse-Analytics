@@ -5,7 +5,6 @@ import {
   assignableRoles,
   canManageMember,
   isLastActiveOwner,
-  membershipChangeError,
   wouldRemoveLastOwner,
 } from './admin-permissions';
 
@@ -62,18 +61,5 @@ describe('admin permission helpers', () => {
     expect(wouldRemoveLastOwner(members, OWNER, 'OWNER', 'DISABLED')).toBe(true);
     expect(wouldRemoveLastOwner([OWNER, OWNER_2], OWNER, 'ADMIN', 'ACTIVE')).toBe(false);
     expect(wouldRemoveLastOwner(members, OWNER, 'OWNER', 'ACTIVE')).toBe(false);
-  });
-
-  it('explains no-op and protected membership changes', () => {
-    const members = [OWNER, ADMIN];
-
-    expect(membershipChangeError(members, OWNER, 'OWNER', 'ACTIVE')).toBe(
-      'Aucune modification à enregistrer.',
-    );
-    expect(membershipChangeError(members, OWNER, 'ADMIN', 'ACTIVE')).toBe(
-      'L’organisation doit conserver au moins un propriétaire actif.',
-    );
-    expect(membershipChangeError(members, ADMIN, 'ANALYST', 'ACTIVE')).toBeNull();
-    expect(membershipChangeError([OWNER, OWNER_2], OWNER_2, 'ADMIN', 'ACTIVE')).toBeNull();
   });
 });

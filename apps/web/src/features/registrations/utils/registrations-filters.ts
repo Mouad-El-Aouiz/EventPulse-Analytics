@@ -10,7 +10,7 @@ export interface RegistrationListFilters {
 }
 
 const STATUSES: RegistrationStatus[] = ['PENDING', 'CONFIRMED', 'CANCELLED', 'WAITLISTED'];
-const SOURCES: RegistrationSource[] = ['MANUAL', 'IMPORT', 'INGESTION_API', 'PARTNER', 'OTHER'];
+const SOURCES: RegistrationSource[] = ['MANUAL', 'IMPORT', 'PARTNER', 'OTHER'];
 const SORTS: RegistrationSort[] = ['registeredAt', '-registeredAt', 'createdAt', '-createdAt'];
 const DATE_INPUT = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

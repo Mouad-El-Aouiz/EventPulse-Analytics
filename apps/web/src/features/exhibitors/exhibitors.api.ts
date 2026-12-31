@@ -24,7 +24,6 @@ export interface ExhibitorsApi {
     eventId: string,
     params: { limit: number; cursor?: string; q?: string },
   ) => Promise<ApiPaginatedResponse<ExhibitorView>>;
-  getExhibitor: (id: string) => Promise<ExhibitorView>;
   createExhibitor: (payload: ExhibitorWritePayload) => Promise<ExhibitorView>;
   updateExhibitor: (id: string, payload: Partial<ExhibitorWritePayload>) => Promise<ExhibitorView>;
   deleteExhibitor: (id: string) => Promise<void>;
@@ -32,7 +31,6 @@ export interface ExhibitorsApi {
     eventId: string,
     params: { limit: number; cursor?: string; status?: string; zone?: string; q?: string },
   ) => Promise<ApiPaginatedResponse<BoothView>>;
-  getBooth: (eventId: string, boothId: string) => Promise<BoothView>;
   createBooth: (eventId: string, payload: BoothWritePayload) => Promise<BoothView>;
   updateBooth: (
     eventId: string,
@@ -48,7 +46,6 @@ export interface ExhibitorsApi {
     eventId: string,
     payload: ReservationWritePayload,
   ) => Promise<BoothReservationView>;
-  getReservation: (reservationId: string) => Promise<BoothReservationView>;
   releaseReservation: (reservationId: string) => Promise<BoothReservationView>;
 }
 
@@ -61,10 +58,6 @@ export function createExhibitorsApi(client: ApiClientLike = apiClient): Exhibito
       return client.request<ApiPaginatedResponse<ExhibitorView>>(`/events/${eventId}/exhibitors`, {
         query: params,
       });
-    },
-    async getExhibitor(id) {
-      const response = await client.request<ApiResponse<ExhibitorView>>(`/exhibitors/${id}`);
-      return response.data;
     },
     async createExhibitor(payload) {
       const response = await client.request<ApiResponse<ExhibitorView>>('/exhibitors', {
@@ -87,12 +80,6 @@ export function createExhibitorsApi(client: ApiClientLike = apiClient): Exhibito
       return client.request<ApiPaginatedResponse<BoothView>>(`/events/${eventId}/booths`, {
         query: params,
       });
-    },
-    async getBooth(eventId, boothId) {
-      const response = await client.request<ApiResponse<BoothView>>(
-        `/events/${eventId}/booths/${boothId}`,
-      );
-      return response.data;
     },
     async createBooth(eventId, payload) {
       const response = await client.request<ApiResponse<BoothView>>(`/events/${eventId}/booths`, {
@@ -121,12 +108,6 @@ export function createExhibitorsApi(client: ApiClientLike = apiClient): Exhibito
       const response = await client.request<ApiResponse<BoothReservationView>>(
         `/events/${eventId}/booth-reservations`,
         { method: 'POST', body: payload },
-      );
-      return response.data;
-    },
-    async getReservation(reservationId) {
-      const response = await client.request<ApiResponse<BoothReservationView>>(
-        `/booth-reservations/${reservationId}`,
       );
       return response.data;
     },

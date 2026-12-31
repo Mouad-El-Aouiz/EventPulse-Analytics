@@ -8,7 +8,7 @@ import {
   invitationParamsSchema,
   membershipParamsSchema,
   updateMembershipBodySchema,
-  updateOrganizationBodySchema
+  updateOrganizationBodySchema,
 } from './organizations.schemas.js';
 
 export interface OrganizationsRoutesDependencies {

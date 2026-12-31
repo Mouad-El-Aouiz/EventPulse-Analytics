@@ -96,14 +96,6 @@ export function importRowsLimitError(): AppError {
   });
 }
 
-export function importStateInvalidError(): AppError {
-  return new AppError('Import cannot be processed in its current state', {
-    statusCode: 409,
-    code: 'IMP_STATE_INVALID',
-    publicDetail: 'The import is not in a processable state.',
-  });
-}
-
 export function importHeaderInvalidError(): AppError {
   return new AppError('Invalid import header', {
     statusCode: 422,

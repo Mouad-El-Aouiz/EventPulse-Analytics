@@ -5,6 +5,7 @@ import type {
   OrganizationsReader,
 } from '../../shared/contracts/organizations-reader.js';
 import { sanitizedErrorFields } from '../../errors/error-logging.js';
+import { AppError } from '../../errors/app-error.js';
 import type { AuditEvent, AuditPort } from '../../shared/ports/audit.port.js';
 import type { Clock } from '../../shared/ports/clock.port.js';
 import type { RateLimiter } from '../../shared/rate-limit/rate-limiter.js';
@@ -19,6 +20,7 @@ import {
   sessionRevokedError,
   sessionExpiredError,
   tokenInvalidError,
+  AUTH_ORGANIZATION_REQUIRED,
 } from './auth.errors.js';
 import { toAuthOrganizationView, toAuthUserView, toSessionView } from './auth.mapper.js';
 import type {
@@ -244,7 +246,7 @@ export class AuthService {
     }
 
     if (memberships.length > 1) {
-      throw organizationRequiredError();
+      throw organizationRequiredError(memberships.map(toAuthOrganizationView));
     }
 
     return memberships[0] as ActiveMembership;
@@ -384,13 +386,16 @@ export class AuthService {
     try {
       membership = this.selectOrganization(memberships, input.organizationId);
     } catch (error) {
-      await this.auditFailureForUser(
-        user.id,
-        input.organizationId,
-        'AUTH_LOGIN_FAILED',
-        { reason: 'NO_ACTIVE_MEMBERSHIP' },
-        context,
-      );
+      if (!(error instanceof AppError && error.code === AUTH_ORGANIZATION_REQUIRED)) {
+        await this.auditFailureForUser(
+          user.id,
+          input.organizationId,
+          'AUTH_LOGIN_FAILED',
+          { reason: 'NO_ACTIVE_MEMBERSHIP' },
+          context,
+        );
+      }
+
       throw error;
     }
 

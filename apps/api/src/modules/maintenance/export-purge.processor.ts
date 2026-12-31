@@ -18,9 +18,9 @@ export interface ExportPurgeDependencies {
   logger: Logger;
 }
 
-// WORKERS_ARCHITECTURE.md §5.6/§6.2: delete the stored object first, then mark
-// EXPIRED. A failed deletion leaves the export COMPLETED so the next hourly run
-// retries it, and an already-absent object is not an error.
+// Delete expired export files before marking their records EXPIRED. If a
+// deletion fails, the record remains COMPLETED and is retried by the next
+// hourly maintenance run.
 export function createExportPurgeProcessor(deps: ExportPurgeDependencies): JobProcessor {
   const repository = new ExportsRepository(deps.client);
 

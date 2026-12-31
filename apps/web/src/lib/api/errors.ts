@@ -15,6 +15,7 @@ export interface ApiErrorInit {
   fieldErrors?: readonly ApiValidationIssue[];
   retryAfterSeconds?: number;
   cause?: unknown;
+  extensions?: Readonly<Record<string, unknown>>;
 }
 
 export class ApiError extends Error {
@@ -27,6 +28,7 @@ export class ApiError extends Error {
   readonly requestId: string | undefined;
   readonly fieldErrors: readonly ApiValidationIssue[];
   readonly retryAfterSeconds: number | undefined;
+  readonly extensions: Readonly<Record<string, unknown>>;
 
   constructor(init: ApiErrorInit) {
     super(init.detail ?? init.title, init.cause === undefined ? undefined : { cause: init.cause });
@@ -41,6 +43,7 @@ export class ApiError extends Error {
     this.requestId = init.requestId;
     this.fieldErrors = init.fieldErrors ?? [];
     this.retryAfterSeconds = init.retryAfterSeconds;
+    this.extensions = init.extensions ?? {};
   }
 }
 

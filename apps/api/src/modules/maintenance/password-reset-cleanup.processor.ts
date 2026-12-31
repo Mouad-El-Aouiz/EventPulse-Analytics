@@ -17,9 +17,9 @@ interface DeletedTokenRow {
   id: string;
 }
 
-// WORKERS_ARCHITECTURE.md §6.4: purge reset tokens whose expiry is older than
-// the retention window. Tokens are not organization-scoped, so the run is
-// logged with volumes instead of an organization audit entry.
+// Remove reset tokens after their expiry plus the configured retention window.
+// Tokens are not organization-scoped, so cleanup logs aggregate counts rather
+// than writing organization-level audit entries.
 export function createPasswordResetCleanupProcessor(
   deps: PasswordResetCleanupDependencies,
 ): JobProcessor {

@@ -426,7 +426,7 @@ describe('server lifecycle', () => {
       port: handle.port,
       path: '/hold',
     });
-    clientRequest.on('error', () => { });
+    clientRequest.on('error', () => {});
 
     await requestStarted;
     await handle.shutdown('timeout-test');

@@ -86,7 +86,6 @@ enum RegistrationStatus {
 enum RegistrationSource {
   MANUAL
   IMPORT
-  INGESTION_API
   PARTNER
   OTHER
 
@@ -134,7 +133,6 @@ enum CheckInReason {
 enum CheckInSource {
   MANUAL
   CSV
-  INGESTION_API
 
   @@map("check_in_source")
 }

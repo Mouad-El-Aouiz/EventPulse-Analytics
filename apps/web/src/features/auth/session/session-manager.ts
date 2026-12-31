@@ -233,16 +233,15 @@ export function createSessionManager({
     } catch {
       // Le compte existe et l'invitation est consommée.
       // On conserve la nouvelle session pour permettre une nouvelle initialisation.
-      store.getState().markError(
-        'Votre invitation a été acceptée, mais le chargement de votre profil a échoué. Vous pouvez réessayer ou vous connecter.',
-      );
+      store
+        .getState()
+        .markError(
+          'Votre invitation a été acceptée, mais le chargement de votre profil a échoué. Vous pouvez réessayer ou vous connecter.',
+        );
 
-      throw new Error(
-        'INVITATION_ACCEPTED_SESSION_UNAVAILABLE',
-      );
+      throw new Error('INVITATION_ACCEPTED_SESSION_UNAVAILABLE');
     }
   }
-
 
   return {
     initialize,

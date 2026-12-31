@@ -1,4 +1,3 @@
-
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,21 +28,13 @@ describe('mail token encryption', () => {
   it('rejects decryption with another key', () => {
     const encrypted = encryptMailToken(token, key, invitationId);
 
-    expect(() =>
-      decryptMailToken(encrypted, randomBytes(32), invitationId),
-    ).toThrow();
+    expect(() => decryptMailToken(encrypted, randomBytes(32), invitationId)).toThrow();
   });
 
   it('rejects decryption with another invitation ID', () => {
     const encrypted = encryptMailToken(token, key, invitationId);
 
-    expect(() =>
-      decryptMailToken(
-        encrypted,
-        key,
-        'another-invitation-id',
-      ),
-    ).toThrow();
+    expect(() => decryptMailToken(encrypted, key, 'another-invitation-id')).toThrow();
   });
 
   it('rejects a modified authentication tag', () => {
@@ -54,14 +45,10 @@ describe('mail token encryption', () => {
       authTag: `${encrypted.authTag.slice(0, -2)}00`,
     };
 
-    expect(() =>
-      decryptMailToken(tampered, key, invitationId),
-    ).toThrow();
+    expect(() => decryptMailToken(tampered, key, invitationId)).toThrow();
   });
 
   it('rejects a key with an invalid length', () => {
-    expect(() =>
-      encryptMailToken(token, randomBytes(16), invitationId),
-    ).toThrow();
+    expect(() => encryptMailToken(token, randomBytes(16), invitationId)).toThrow();
   });
 });

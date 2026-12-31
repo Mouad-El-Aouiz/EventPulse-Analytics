@@ -11,8 +11,6 @@ const ADMIN_ERROR_MESSAGES: Record<string, string> = {
   INVITATION_INVALID: 'Cette invitation est invalide, expirée ou n’est plus en attente.',
   INVITATION_ALREADY_PENDING: 'Une invitation en attente existe déjà pour cette adresse email.',
   INVITATION_NOT_PENDING: 'Seule une invitation en attente peut être révoquée.',
-  INVITATION_DELIVERY_FAILED:
-    'L’email d’invitation n’a pas pu être délivré. L’invitation a été annulée, réessayez.',
   AUDIT_LOG_NOT_FOUND: 'Cette entrée du journal d’audit est introuvable.',
   INVITATION_MAIL_NOT_FAILED:
     'Cette invitation ne nécessite pas de renvoi : son email n’est pas en échec.',

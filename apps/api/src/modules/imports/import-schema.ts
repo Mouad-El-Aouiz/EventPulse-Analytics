@@ -23,13 +23,7 @@ export function isUuid(value: string): boolean {
 }
 
 export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'WAITLISTED'] as const;
-export const REGISTRATION_SOURCES = [
-  'MANUAL',
-  'IMPORT',
-  'INGESTION_API',
-  'PARTNER',
-  'OTHER',
-] as const;
+export const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'PARTNER', 'OTHER'] as const;
 export const PAYMENT_TYPES = ['TICKET', 'BOOTH'] as const;
 export const PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED'] as const;
 export const GENDERS = ['FEMALE', 'MALE', 'NON_BINARY', 'UNDISCLOSED', 'UNKNOWN'] as const;
@@ -240,7 +234,7 @@ export interface ParsedRegistration {
   ticket: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'WAITLISTED';
   registeredAt?: Date;
-  source: 'MANUAL' | 'IMPORT' | 'INGESTION_API' | 'PARTNER' | 'OTHER';
+  source: 'MANUAL' | 'IMPORT' | 'PARTNER' | 'OTHER';
   sourceDetail?: string;
 }
 

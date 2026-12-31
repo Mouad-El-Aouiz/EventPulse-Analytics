@@ -169,6 +169,17 @@ function readValidationIssues(value: unknown): ApiValidationIssue[] | undefined 
   return issues.length === 0 ? undefined : issues;
 }
 
+const PROBLEM_DETAILS_STANDARD_FIELDS = new Set([
+  'type',
+  'title',
+  'status',
+  'detail',
+  'instance',
+  'code',
+  'requestId',
+  'errors',
+]);
+
 function parseProblemDetails(value: unknown): ApiProblemDetails | null {
   if (
     !isRecord(value) ||
@@ -181,6 +192,9 @@ function parseProblemDetails(value: unknown): ApiProblemDetails | null {
   }
 
   const errors = readValidationIssues(value.errors);
+  const extensions = Object.fromEntries(
+    Object.entries(value).filter(([key]) => !PROBLEM_DETAILS_STANDARD_FIELDS.has(key)),
+  );
 
   return {
     type: value.type,
@@ -191,6 +205,7 @@ function parseProblemDetails(value: unknown): ApiProblemDetails | null {
     ...(typeof value.instance === 'string' ? { instance: value.instance } : {}),
     ...(typeof value.requestId === 'string' ? { requestId: value.requestId } : {}),
     ...(errors === undefined ? {} : { errors }),
+    ...(Object.keys(extensions).length === 0 ? {} : { extensions }),
   };
 }
 
@@ -253,6 +268,7 @@ async function readApiError(response: Response): Promise<ApiError> {
       requestId: problem.requestId ?? requestId,
       fieldErrors: problem.errors,
       retryAfterSeconds,
+      extensions: problem.extensions,
     });
   }
 

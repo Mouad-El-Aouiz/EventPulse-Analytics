@@ -17,6 +17,7 @@ export interface ProblemDetails {
   code: string;
   requestId?: string;
   errors?: ValidationIssue[];
+  [key: string]: unknown;
 }
 
 export interface ProblemDetailsContext {
@@ -33,6 +34,7 @@ export function mapAppErrorToProblemDetails(
   context: ProblemDetailsContext = {},
 ): ProblemDetails {
   return {
+    ...error.extensions,
     type: DEFAULT_PROBLEM_TYPE,
     title: getTitle(error.statusCode),
     status: error.statusCode,

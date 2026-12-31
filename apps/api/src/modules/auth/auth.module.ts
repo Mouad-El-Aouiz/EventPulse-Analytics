@@ -112,10 +112,10 @@ function buildInfrastructure(): AuthInfrastructure {
   const mail: MailPort =
     env.RESEND_API_KEY && env.MAIL_FROM && env.WEB_APP_URL
       ? new ResendMailAdapter({
-        apiKey: env.RESEND_API_KEY,
-        from: env.MAIL_FROM,
-        webAppUrl: env.WEB_APP_URL,
-      })
+          apiKey: env.RESEND_API_KEY,
+          from: env.MAIL_FROM,
+          webAppUrl: env.WEB_APP_URL,
+        })
       : new NullMailPort(env.NODE_ENV !== 'production');
 
   const invitationAccounts = new AuthInvitationAccountGateway({

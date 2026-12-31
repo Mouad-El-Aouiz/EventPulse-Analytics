@@ -123,7 +123,6 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
         to: '/analytics/advanced',
         icon: BarChart3,
         capability: 'analytics.advanced',
-        badge: 'Optionnel',
       },
     ],
   },
@@ -162,11 +161,3 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
     ],
   },
 ];
-
-export function isNavigationItemActive(pathname: string, item: NavigationItem): boolean {
-  if (item.to === '/overview') {
-    return pathname === item.to;
-  }
-
-  return pathname === item.to || pathname.startsWith(`${item.to}/`);
-}

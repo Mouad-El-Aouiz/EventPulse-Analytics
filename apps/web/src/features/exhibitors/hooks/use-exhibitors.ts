@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { exhibitorsApi, type ExhibitorsApi } from '../exhibitors.api';
 import { exhibitorKeys } from '../exhibitors.keys';
 import type {
@@ -40,18 +40,6 @@ export function useExhibitorCandidatesQuery(
   });
 }
 
-export function useExhibitorQuery(
-  organizationId: string,
-  exhibitorId: string,
-  api: ExhibitorsApi = exhibitorsApi,
-) {
-  return useQuery({
-    queryKey: exhibitorKeys.detail(organizationId, exhibitorId),
-    queryFn: () => api.getExhibitor(exhibitorId),
-    enabled: organizationId.length > 0 && exhibitorId.length > 0,
-  });
-}
-
 export function useCreateExhibitorMutation(
   organizationId: string,
   api: ExhibitorsApi = exhibitorsApi,
@@ -76,9 +64,6 @@ export function useUpdateExhibitorMutation(
       api.updateExhibitor(exhibitorId, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: exhibitorKeys.list(organizationId) });
-      await queryClient.invalidateQueries({
-        queryKey: exhibitorKeys.detail(organizationId, exhibitorId),
-      });
     },
   });
 }

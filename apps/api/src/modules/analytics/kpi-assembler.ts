@@ -26,7 +26,7 @@ const TRANSACTION_STATUSES = [
   'PARTIALLY_REFUNDED',
   'REFUNDED',
 ] as const;
-const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'INGESTION_API', 'PARTNER', 'OTHER'] as const;
+const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'PARTNER', 'OTHER'] as const;
 const SOURCE_BUCKETS = [...REGISTRATION_SOURCES, 'UNKNOWN'] as const;
 
 export function round2(value: number): number {
@@ -120,20 +120,20 @@ export function assembleKpi(code: KpiCode, metrics: AnalyticsMetrics): KpiResult
       return attendance.confirmedPairs === 0
         ? na(code, 'NO_CONFIRMED_REGISTRATIONS')
         : ok(
-            code,
-            percent(
-              attendance.confirmedPairs - attendance.attendedPairs,
-              attendance.confirmedPairs,
-            ),
-            'percent',
-          );
+          code,
+          percent(
+            attendance.confirmedPairs - attendance.attendedPairs,
+            attendance.confirmedPairs,
+          ),
+          'percent',
+        );
 
     case 'CHK-004':
       return attendance.totalCheckIns === 0
         ? na(code, 'NO_CHECKINS')
         : ok(code, attendance.invalidCheckIns, 'count', {
-            breakdown: reasonBreakdown(attendance.invalidByReason),
-          });
+          breakdown: reasonBreakdown(attendance.invalidByReason),
+        });
 
     case 'CHK-005':
       return attendance.totalCheckIns === 0
@@ -164,10 +164,10 @@ export function assembleKpi(code: KpiCode, metrics: AnalyticsMetrics): KpiResult
       return revenue.totalTransactions === 0
         ? na(code, 'NO_TRANSACTIONS')
         : ok(
-            code,
-            round2(revenue.ticketRevenue + revenue.boothRevenue - revenue.refundsTotal),
-            'EUR',
-          );
+          code,
+          round2(revenue.ticketRevenue + revenue.boothRevenue - revenue.refundsTotal),
+          'EUR',
+        );
 
     case 'REV-006':
       return revenue.ticketTransactions === 0
@@ -183,8 +183,8 @@ export function assembleKpi(code: KpiCode, metrics: AnalyticsMetrics): KpiResult
       return revenue.periodTransactions === 0
         ? na(code, 'NO_TRANSACTIONS')
         : ok(code, revenue.periodTransactions, 'count', {
-            breakdown: transactionBreakdown(revenue.statusBreakdown),
-          });
+          breakdown: transactionBreakdown(revenue.statusBreakdown),
+        });
 
     case 'EXH-001':
       return exhibitors.totalBooths === 0
@@ -200,11 +200,11 @@ export function assembleKpi(code: KpiCode, metrics: AnalyticsMetrics): KpiResult
       return exhibitors.periodValuedReservations === 0
         ? na(code, 'NO_VALUED_RESERVATIONS')
         : ok(code, round2(exhibitors.periodValuedSum), 'EUR', {
-            coverage: {
-              valued: exhibitors.periodValuedReservations,
-              total: exhibitors.periodActiveReservations,
-            },
-          });
+          coverage: {
+            valued: exhibitors.periodValuedReservations,
+            total: exhibitors.periodActiveReservations,
+          },
+        });
 
     case 'EXH-004': {
       const reservable = exhibitors.totalBooths - exhibitors.unavailableBooths;

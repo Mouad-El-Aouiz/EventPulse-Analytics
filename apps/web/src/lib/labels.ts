@@ -56,7 +56,6 @@ export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
 export const REGISTRATION_SOURCE_LABELS: Record<RegistrationSource, string> = {
   MANUAL: 'Manuelle',
   IMPORT: 'Import',
-  INGESTION_API: 'API d’ingestion',
   PARTNER: 'Partenaire',
   OTHER: 'Autre',
 };
@@ -93,8 +92,7 @@ export const CHECK_IN_REASON_LABELS: Record<CheckInReason, string> = {
 
 export const CHECK_IN_SOURCE_LABELS: Record<CheckInSource, string> = {
   MANUAL: 'Manuel',
-  CSV: 'CSV',
-  INGESTION_API: 'API d’ingestion',
+  CSV: 'CSV'
 };
 
 export const GENDER_LABELS: Record<Gender, string> = {

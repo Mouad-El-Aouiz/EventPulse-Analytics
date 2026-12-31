@@ -21,7 +21,7 @@ const REASONS: CheckInReason[] = [
   'EVENT_NOT_FOUND',
   'EVENT_CANCELLED',
 ];
-const SOURCES: CheckInSource[] = ['MANUAL', 'CSV', 'INGESTION_API'];
+const SOURCES: CheckInSource[] = ['MANUAL', 'CSV'];
 const SORTS: CheckInSort[] = ['checkedInAt', '-checkedInAt', 'createdAt', '-createdAt'];
 const DATE_INPUT = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

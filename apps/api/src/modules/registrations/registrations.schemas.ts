@@ -5,7 +5,6 @@ export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'WAIT
 export const REGISTRATION_SOURCES = [
   'MANUAL',
   'IMPORT',
-  'INGESTION_API',
   'PARTNER',
   'OTHER',
 ] as const;

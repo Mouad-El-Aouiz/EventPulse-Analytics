@@ -26,7 +26,6 @@ export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'WAIT
 export const REGISTRATION_SOURCES = [
   'MANUAL',
   'IMPORT',
-  'INGESTION_API',
   'PARTNER',
   'OTHER',
 ] as const;
@@ -116,7 +115,7 @@ class RowReader {
   constructor(
     private readonly header: readonly string[],
     private readonly values: readonly string[],
-  ) {}
+  ) { }
 
   raw(column: string): string | undefined {
     const index = this.header.indexOf(column);
@@ -240,7 +239,7 @@ export interface ParsedRegistration {
   ticket: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'WAITLISTED';
   registeredAt?: Date;
-  source: 'MANUAL' | 'IMPORT' | 'INGESTION_API' | 'PARTNER' | 'OTHER';
+  source: 'MANUAL' | 'IMPORT' | 'PARTNER' | 'OTHER';
   sourceDetail?: string;
 }
 
@@ -442,10 +441,10 @@ export function parsePaymentRow(
       : isUuid(registrationIdText)
         ? registrationIdText
         : (errors.push({
-            column: 'registration_id',
-            code: 'INVALID_ID',
-            message: 'Expected a UUID.',
-          }),
+          column: 'registration_id',
+          code: 'INVALID_ID',
+          message: 'Expected a UUID.',
+        }),
           undefined);
 
   const boothReservationId =
@@ -454,10 +453,10 @@ export function parsePaymentRow(
       : isUuid(boothReservationIdText)
         ? boothReservationIdText
         : (errors.push({
-            column: 'booth_reservation_id',
-            code: 'INVALID_ID',
-            message: 'Expected a UUID.',
-          }),
+          column: 'booth_reservation_id',
+          code: 'INVALID_ID',
+          message: 'Expected a UUID.',
+        }),
           undefined);
 
   if (type === 'TICKET' && registrationId === undefined && email === undefined) {

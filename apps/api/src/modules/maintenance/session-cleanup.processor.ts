@@ -20,10 +20,9 @@ interface DeletedSessionRow {
   organization_id: string | null;
 }
 
-// WORKERS_ARCHITECTURE.md §6.4: only purge sessions whose absolute expiry is
-// older than the retention window, and never touch rotation/reuse chains:
-// rows with replaced_by_session_id and rows referenced as a replacement are
-// preserved so refresh-token reuse detection keeps its evidence.
+// Remove sessions whose absolute expiry is older than the retention window.
+// Preserve sessions participating in a refresh-token rotation chain so
+// refresh-token reuse detection retains the evidence it needs.
 export function createSessionCleanupProcessor(deps: SessionCleanupDependencies): JobProcessor {
   return async (): Promise<void> => {
     const cutoff = new Date(deps.clock.now().getTime() - deps.retentionDays * 24 * 60 * 60 * 1000);

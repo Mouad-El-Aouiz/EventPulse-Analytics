@@ -22,7 +22,8 @@ export const JOB_NAMES = {
 
 export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];
 
-// WORKERS_ARCHITECTURE.md §7.1: 3 attempts, backoff 5 s / 30 s / 2 min.
+// Jobs are retried up to three times with backoff delays of 5 seconds,
+// 30 seconds, and 2 minutes.
 export const JOB_ATTEMPTS = 3;
 export const BACKOFF_DELAYS_MS = [5_000, 30_000, 120_000] as const;
 export const CUSTOM_BACKOFF_TYPE = 'eventpulse-backoff';

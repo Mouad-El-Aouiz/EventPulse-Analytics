@@ -153,7 +153,7 @@ export const envSchema = z
 
     REDIS_KEY_PREFIX: z.string().min(1).max(64).default('eventpulse'),
 
-    // --- Phase 4C: queues, worker, storage, imports, analytics -------------
+    // --- Workers, queues, storage, imports, analytics, and exports -------------
 
     // BullMQ uses a prefix distinct from the rate-limit keys so that a queue
     // flush can never erase authentication throttling state (and vice versa).
@@ -177,8 +177,8 @@ export const envSchema = z
     IMPORT_MAX_ROWS: z.coerce.number().int().min(1).max(200_000).default(50_000),
     IMPORT_SCHEMA_VERSION: z.string().min(1).max(16).default('1'),
 
-    // Import file retention is not defined. The purge job stays disabled
-    // until an operator explicitly sets this value.
+    // Optional retention policy. When configured, the maintenance scheduler enables
+    // daily cleanup of source and error-report files for completed or failed imports.
     IMPORT_FILE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).optional(),
 
     EXPORT_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),

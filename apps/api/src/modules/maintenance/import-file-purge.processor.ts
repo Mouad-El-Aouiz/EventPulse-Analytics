@@ -16,9 +16,8 @@ export interface ImportFilePurgeDependencies {
   audit: AuditPort;
   clock: Clock;
   logger: Logger;
-  // Undefined until the Phase 1 open decision on import file retention is
-  // taken; in that case the processor is a no-op and the scheduler never
-  // enqueues it (see maintenance-scheduler.ts).
+  // Without a retention value, the processor skips cleanup and the scheduler
+  // does not register the recurring purge job.
   retentionDays: number | undefined;
 }
 

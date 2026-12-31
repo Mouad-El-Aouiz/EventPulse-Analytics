@@ -157,7 +157,7 @@ export class CsvParseError extends Error {
 }
 
 function escapeCsvCell(value: string): string {
-  // Neutralise spreadsheet formulas (SECURITY_ARCHITECTURE.md §6.6).
+  // Prefix formula-like values to reduce spreadsheet formula-injection risk.
   const dangerous = /^[=+\-@\t\r]/.test(value);
   const escaped = dangerous ? `'${value}` : value;
 

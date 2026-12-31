@@ -6,8 +6,7 @@ const IMPORT_ERROR_MESSAGES: Record<string, string> = {
     'Un import identique existe déjà pour cette organisation. Consultez l’historique pour le retrouver.',
   IMP_UNSUPPORTED_MEDIA_TYPE:
     'Le fichier doit être envoyé en multipart/form-data avec un contenu CSV.',
-  IMP_UNSUPPORTED_FORMAT:
-    'Seuls les fichiers CSV peuvent être importés.',
+  IMP_UNSUPPORTED_FORMAT: 'Seuls les fichiers CSV peuvent être importés.',
   IMP_FILE_TOO_LARGE: 'Le fichier dépasse la taille maximale autorisée par le serveur.',
   IMP_FILE_INVALID: 'Le fichier n’est pas un document CSV UTF-8 valide.',
   IMP_FIELD_MISSING:

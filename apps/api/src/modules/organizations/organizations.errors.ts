@@ -9,8 +9,6 @@ export const INVITATION_NOT_FOUND = 'INVITATION_NOT_FOUND';
 export const INVITATION_INVALID = 'INVITATION_INVALID';
 export const INVITATION_ALREADY_PENDING = 'INVITATION_ALREADY_PENDING';
 export const INVITATION_NOT_PENDING = 'INVITATION_NOT_PENDING';
-export const INVITATION_DELIVERY_FAILED = 'INVITATION_DELIVERY_FAILED';
-
 
 const NOT_FOUND_DETAIL = 'The requested resource was not found.';
 
@@ -83,15 +81,6 @@ export function invitationNotPendingError(): AppError {
     statusCode: 409,
     code: INVITATION_NOT_PENDING,
     publicDetail: 'Only a pending invitation can be revoked.',
-  });
-}
-
-export function invitationDeliveryFailedError(cause?: unknown): AppError {
-  return new AppError('Invitation delivery failed', {
-    statusCode: 503,
-    code: INVITATION_DELIVERY_FAILED,
-    publicDetail: 'The invitation email could not be delivered. Please try again.',
-    cause,
   });
 }
 

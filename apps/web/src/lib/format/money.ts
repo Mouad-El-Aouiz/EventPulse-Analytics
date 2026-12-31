@@ -43,27 +43,3 @@ export function formatNumber(value: number): string {
 export function formatPercent(value: number): string {
   return Number.isFinite(value) ? `${percentFormatter.format(value)}\u00A0%` : 'N/A';
 }
-
-export function formatOptionalAmount(value: string | null): string {
-  return value === null ? 'N/A' : formatCurrency(value);
-}
-
-export function formatOptionalText(value: string | null | undefined): string {
-  return value === null || value === undefined || value.trim().length === 0
-    ? 'Non renseigné'
-    : value;
-}
-
-export function parseMoneyInput(value: string): string | null {
-  const normalized = value.trim().replace(',', '.');
-
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized) || Number(normalized) <= 0) {
-    return null;
-  }
-
-  return normalized;
-}
-
-export function sumAmounts(values: string[]): number {
-  return values.reduce((total, value) => total + (parseAmount(value) ?? 0), 0);
-}

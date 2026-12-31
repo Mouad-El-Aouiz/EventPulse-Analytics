@@ -54,13 +54,13 @@ export interface InvitationServiceOptions {
 
 type TokenAcceptOutcome =
   | {
-    kind: 'accepted';
-    invitation: Invitation;
-    membershipId: string;
-    user: InvitationAccountUser;
-    session: IssuedInvitationSession;
-    accountCreated: boolean;
-  }
+      kind: 'accepted';
+      invitation: Invitation;
+      membershipId: string;
+      user: InvitationAccountUser;
+      session: IssuedInvitationSession;
+      accountCreated: boolean;
+    }
   | { kind: 'invalid' }
   | { kind: 'expired' }
   | { kind: 'already_member' }
@@ -88,7 +88,7 @@ function normalizeDisplayName(displayName: string | undefined, email: string): s
 }
 
 export class InvitationService {
-  constructor(private readonly options: InvitationServiceOptions) { }
+  constructor(private readonly options: InvitationServiceOptions) {}
 
   async list(actor: ActorContext): Promise<InvitationView[]> {
     const invitations = await this.options.invitations.list(actor.organizationId);
@@ -332,13 +332,9 @@ export class InvitationService {
       userAgent: metadata.userAgent,
     });
 
-    return this.toView(
-      invitation,
-      this.options.clock.now(),
-      invitation.mailOutbox?.status ?? null,
-    );
+    return this.toView(invitation, this.options.clock.now(), invitation.mailOutbox?.status ?? null);
   }
-  
+
   /**
    * Public, unauthenticated acceptance. The emailed token is the only proof of
    * address ownership; the target organization is derived exclusively from the

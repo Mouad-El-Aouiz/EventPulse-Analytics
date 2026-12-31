@@ -116,10 +116,7 @@ export function createImportProcessor(deps: ImportsProcessorDependencies): JobPr
     const storageKey = record.storageKey;
 
     if (storageKey === null) {
-      throw new ImportFatalError(
-        'IMPORT_SOURCE_MISSING',
-        'The import source file is missing.',
-      );
+      throw new ImportFatalError('IMPORT_SOURCE_MISSING', 'The import source file is missing.');
     }
 
     let source: Buffer;

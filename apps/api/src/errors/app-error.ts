@@ -4,6 +4,7 @@ export interface AppErrorOptions extends ErrorOptions {
   publicDetail?: string;
   isOperational?: boolean;
   retryAfterSeconds?: number;
+  extensions?: Readonly<Record<string, unknown>>;
 }
 
 export class AppError extends Error {
@@ -12,6 +13,7 @@ export class AppError extends Error {
   readonly publicDetail?: string;
   readonly isOperational: boolean;
   readonly retryAfterSeconds?: number;
+  readonly extensions: Readonly<Record<string, unknown>>;
 
   constructor(message: string, options: AppErrorOptions) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
@@ -22,6 +24,7 @@ export class AppError extends Error {
     this.publicDetail = options.publicDetail;
     this.isOperational = options.isOperational ?? true;
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.extensions = options.extensions ?? {};
 
     Object.setPrototypeOf(this, new.target.prototype);
   }

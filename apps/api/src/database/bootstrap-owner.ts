@@ -44,10 +44,7 @@ async function main(): Promise<void> {
     throw new Error('Display name and organization name must not exceed 150 characters.');
   }
 
-  if (
-    organizationSlug.length > 80 ||
-    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(organizationSlug)
-  ) {
+  if (organizationSlug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(organizationSlug)) {
     throw new Error('Organization slug must contain lowercase letters, numbers and hyphens.');
   }
 
@@ -128,10 +125,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  if (
-    error instanceof Error &&
-    error.message.startsWith('Bootstrap refused:')
-  ) {
+  if (error instanceof Error && error.message.startsWith('Bootstrap refused:')) {
     console.error(error.message);
   } else {
     const code =

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiRequestOptions } from '@/lib/api/client';
 import { createOrganizationsApi } from './organizations.api';
-import type {
-  InvitationView,
-  MembershipView,
-  OrganizationView,
-} from './organizations.types';
+import type { InvitationView, MembershipView, OrganizationView } from './organizations.types';
 
 const ORGANIZATION: OrganizationView = {
   id: '11111111-1111-4111-8111-111111111111',

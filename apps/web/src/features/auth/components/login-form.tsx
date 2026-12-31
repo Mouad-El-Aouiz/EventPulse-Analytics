@@ -1,9 +1,9 @@
 import { AlertCircle, Loader2, LogIn } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { LoginCredentials } from '../auth.types';
+import type { AuthOrganization, LoginCredentials } from '../auth.types';
 import { sessionManager } from '../session/session-manager';
-import { getLoginErrorMessage } from '../utils/auth-errors';
+import { getLoginErrorMessage, getLoginOrganizations } from '../utils/auth-errors';
 import {
   toLoginCredentials,
   validateLoginForm,
@@ -29,10 +29,20 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
   const [submitting, setSubmitting] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const [organizations, setOrganizations] = useState<AuthOrganization[] | null>(null);
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState('');
+  const [organizationError, setOrganizationError] = useState<string | null>(null);
 
   function updateField(field: keyof LoginFormValues, value: string): void {
     const nextValues = { ...values, [field]: value };
     setValues(nextValues);
+    setFormError(null);
+
+    if (organizations !== null) {
+      setOrganizations(null);
+      setSelectedOrganizationId('');
+      setOrganizationError(null);
+    }
 
     if (touched[field] === true) {
       const nextErrors = validateLoginForm(nextValues);
@@ -63,14 +73,34 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
       return;
     }
 
+    if (organizations !== null && selectedOrganizationId.length === 0) {
+      setOrganizationError('Sélectionnez une organisation pour continuer.');
+      return;
+    }
+
     setSubmitting(true);
     setFormError(null);
+    setOrganizationError(null);
 
     try {
-      await login(toLoginCredentials(values));
+      const credentials: LoginCredentials = {
+        ...toLoginCredentials(values),
+        ...(organizations === null ? {} : { organizationId: selectedOrganizationId }),
+      };
+
+      await login(credentials);
       onSuccess();
     } catch (error) {
-      setFormError(getLoginErrorMessage(error));
+      const availableOrganizations = getLoginOrganizations(error);
+
+      if (availableOrganizations !== null) {
+        setOrganizations(availableOrganizations);
+        setSelectedOrganizationId('');
+        setOrganizationError(null);
+        setFormError(null);
+      } else {
+        setFormError(getLoginErrorMessage(error));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -105,8 +135,9 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
           value={values.email}
           aria-invalid={errors.email !== undefined}
           aria-describedby={errors.email === undefined ? undefined : 'login-email-error'}
-          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground ${errors.email === undefined ? 'border-input' : 'border-danger'
-            }`}
+          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground ${
+            errors.email === undefined ? 'border-input' : 'border-danger'
+          }`}
           placeholder="vous@organisation.fr"
           onBlur={() => {
             handleBlur('email');
@@ -137,8 +168,9 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
           value={values.password}
           aria-invalid={errors.password !== undefined}
           aria-describedby={errors.password === undefined ? undefined : 'login-password-error'}
-          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors ${errors.password === undefined ? 'border-input' : 'border-danger'
-            }`}
+          className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm transition-colors ${
+            errors.password === undefined ? 'border-input' : 'border-danger'
+          }`}
           onBlur={() => {
             handleBlur('password');
           }}
@@ -152,11 +184,69 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
           </p>
         )}
       </div>
+      {organizations === null ? null : (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-4">
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground" htmlFor="login-organization">
+              Organisation
+            </label>
+
+            <p className="text-xs text-muted-foreground">
+              Votre compte est associé à plusieurs organisations. Choisissez celle que vous
+              souhaitez utiliser.
+            </p>
+          </div>
+
+          <select
+            id="login-organization"
+            name="organizationId"
+            required
+            value={selectedOrganizationId}
+            aria-invalid={organizationError !== null}
+            aria-describedby={organizationError === null ? undefined : 'login-organization-error'}
+            className={`h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground shadow-sm ${
+              organizationError === null ? 'border-input' : 'border-danger'
+            }`}
+            onChange={(event) => {
+              setSelectedOrganizationId(event.target.value);
+              setOrganizationError(null);
+            }}
+          >
+            <option value="">Sélectionnez une organisation</option>
+
+            {organizations.map((organization) => (
+              <option key={organization.id} value={organization.id}>
+                {organization.name} ({organization.slug})
+              </option>
+            ))}
+          </select>
+
+          {organizationError === null ? null : (
+            <p id="login-organization-error" className="text-xs text-danger">
+              {organizationError}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="self-start text-xs font-medium text-primary hover:underline"
+            onClick={() => {
+              setOrganizations(null);
+              setSelectedOrganizationId('');
+              setOrganizationError(null);
+              setFormError(null);
+              setValues(EMPTY_VALUES);
+              setErrors({});
+              setTouched({});
+              emailRef.current?.focus();
+            }}
+          >
+            Utiliser un autre compte
+          </button>
+        </div>
+      )}
       <div className="-mt-2 flex justify-end">
-        <Link
-          to="/reset-password"
-          className="text-sm font-medium text-primary hover:underline"
-        >
+        <Link to="/reset-password" className="text-sm font-medium text-primary hover:underline">
           Mot de passe oublié ?
         </Link>
       </div>
@@ -170,7 +260,7 @@ export function LoginForm({ onSuccess, login = sessionManager.login }: LoginForm
         ) : (
           <LogIn aria-hidden="true" className="size-4" />
         )}
-        {submitting ? 'Connexion…' : 'Se connecter'}
+        {submitting ? 'Connexion…' : organizations === null ? 'Se connecter' : 'Continuer'}
       </button>
     </form>
   );

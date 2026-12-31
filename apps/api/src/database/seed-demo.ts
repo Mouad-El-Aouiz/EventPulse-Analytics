@@ -1,4 +1,3 @@
-
 import {
   Prisma,
   PrismaClient,
@@ -25,11 +24,7 @@ type CreatedRegistration = {
   ticketPrice: Prisma.Decimal;
 };
 
-function getAt<T>(
-  items: readonly T[],
-  index: number,
-  description: string,
-): T {
+function getAt<T>(items: readonly T[], index: number, description: string): T {
   const item = items[index];
 
   if (item === undefined) {
@@ -106,22 +101,53 @@ async function main(): Promise<void> {
     }
 
     const firstNames = [
-      'Adam', 'Sara', 'Youssef', 'Lina', 'Mehdi',
-      'Salma', 'Omar', 'Nour', 'Amine', 'Imane',
-      'Anas', 'Meryem', 'Hamza', 'Aya', 'Rayan',
-      'Khadija', 'Ilyas', 'Hiba', 'Zakaria', 'Maha',
-      'Bilal', 'Sofia', 'Karim', 'Ghita', 'Yassine',
-      'Ines', 'Taha', 'Nadia', 'Sami', 'Farah',
+      'Adam',
+      'Sara',
+      'Youssef',
+      'Lina',
+      'Mehdi',
+      'Salma',
+      'Omar',
+      'Nour',
+      'Amine',
+      'Imane',
+      'Anas',
+      'Meryem',
+      'Hamza',
+      'Aya',
+      'Rayan',
+      'Khadija',
+      'Ilyas',
+      'Hiba',
+      'Zakaria',
+      'Maha',
+      'Bilal',
+      'Sofia',
+      'Karim',
+      'Ghita',
+      'Yassine',
+      'Ines',
+      'Taha',
+      'Nadia',
+      'Sami',
+      'Farah',
     ];
 
     const lastNames = [
-      'Alaoui', 'Bennani', 'El Idrissi', 'Amrani', 'Tazi',
-      'Fassi', 'Berrada', 'Chraibi', 'Naciri', 'Lahlou',
+      'Alaoui',
+      'Bennani',
+      'El Idrissi',
+      'Amrani',
+      'Tazi',
+      'Fassi',
+      'Berrada',
+      'Chraibi',
+      'Naciri',
+      'Lahlou',
     ];
 
     const participantEmails = firstNames.map(
-      (_, index) =>
-        `participant.${String(index + 1).padStart(2, '0')}@demo.eventpulse.test`,
+      (_, index) => `participant.${String(index + 1).padStart(2, '0')}@demo.eventpulse.test`,
     );
 
     const existingParticipants = await prisma.participant.count({
@@ -251,11 +277,7 @@ async function main(): Promise<void> {
             data: {
               organizationId: organization.id,
               firstName: getAt(firstNames, index, 'first name'),
-              lastName: getAt(
-                lastNames,
-                index % lastNames.length,
-                'last name',
-              ),
+              lastName: getAt(lastNames, index % lastNames.length, 'last name'),
               email: getAt(participantEmails, index, 'participant email'),
               country: 'MA',
               city: index % 2 === 0 ? 'Casablanca' : 'Rabat',
@@ -272,24 +294,12 @@ async function main(): Promise<void> {
 
         for (let eventIndex = 0; eventIndex < events.length; eventIndex += 1) {
           const event = getAt(events, eventIndex, 'event');
-          const registrationCount = getAt(
-            registrationCounts,
-            eventIndex,
-            'registration count',
-          );
+          const registrationCount = getAt(registrationCounts, eventIndex, 'registration count');
 
           for (let index = 0; index < registrationCount; index += 1) {
-            const participant = getAt(
-              participants,
-              participantIndex,
-              'participant',
-            );
+            const participant = getAt(participants, participantIndex, 'participant');
 
-            const ticket = getAt(
-              tickets,
-              eventIndex * 2 + (index % 2),
-              'ticket',
-            );
+            const ticket = getAt(tickets, eventIndex * 2 + (index % 2), 'ticket');
 
             const registration = await tx.registration.create({
               data: {
@@ -316,26 +326,12 @@ async function main(): Promise<void> {
         const ticketTransactions: Transaction[] = [];
 
         for (let index = 0; index < registrations.length; index += 1) {
-          const registration = getAt(
-            registrations,
-            index,
-            'registration for transaction',
-          );
+          const registration = getAt(registrations, index, 'registration for transaction');
 
           const status: 'PAID' | 'PENDING' | 'FAILED' | 'CANCELLED' =
-            index < 18
-              ? 'PAID'
-              : index < 22
-                ? 'PENDING'
-                : index < 24
-                  ? 'FAILED'
-                  : 'CANCELLED';
+            index < 18 ? 'PAID' : index < 22 ? 'PENDING' : index < 24 ? 'FAILED' : 'CANCELLED';
 
-          const event = getAt(
-            events,
-            registration.eventIndex,
-            'event for transaction',
-          );
+          const event = getAt(events, registration.eventIndex, 'event for transaction');
 
           const transaction = await tx.transaction.create({
             data: {
@@ -360,11 +356,7 @@ async function main(): Promise<void> {
           'transaction for partial refund',
         );
 
-        const fullRefundTransaction = getAt(
-          ticketTransactions,
-          1,
-          'transaction for full refund',
-        );
+        const fullRefundTransaction = getAt(ticketTransactions, 1, 'transaction for full refund');
 
         await tx.refund.create({
           data: {
@@ -400,17 +392,9 @@ async function main(): Promise<void> {
 
         // Valid check-ins: 8 for the completed event, 7 for the ongoing event.
         for (let index = 0; index < 15; index += 1) {
-          const registration = getAt(
-            registrations,
-            index,
-            'registration for check-in',
-          );
+          const registration = getAt(registrations, index, 'registration for check-in');
 
-          const event = getAt(
-            events,
-            registration.eventIndex,
-            'event for check-in',
-          );
+          const event = getAt(events, registration.eventIndex, 'event for check-in');
 
           const participant = getAt(
             participants,
@@ -499,11 +483,7 @@ async function main(): Promise<void> {
 
         for (let index = 0; index < 3; index += 1) {
           const booth = getAt(booths, index, 'booth for reservation');
-          const exhibitor = getAt(
-            exhibitors,
-            index,
-            'exhibitor for reservation',
-          );
+          const exhibitor = getAt(exhibitors, index, 'exhibitor for reservation');
 
           const reservation = await tx.boothReservation.create({
             data: {
@@ -529,8 +509,7 @@ async function main(): Promise<void> {
               eventId: expoEvent.id,
               type: 'BOOTH',
               status: index < 2 ? 'PAID' : 'PENDING',
-              amount:
-                reservation.priceAmount ?? new Prisma.Decimal('0.00'),
+              amount: reservation.priceAmount ?? new Prisma.Decimal('0.00'),
               currency: 'EUR',
               boothReservationId: reservation.id,
               paidAt: index < 2 ? now : null,
@@ -553,8 +532,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(
-    error instanceof Error ? error.message : 'Demo seed failed unexpectedly.',
-  );
+  console.error(error instanceof Error ? error.message : 'Demo seed failed unexpectedly.');
   process.exitCode = 1;
 });

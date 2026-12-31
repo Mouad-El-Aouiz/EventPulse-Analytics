@@ -187,10 +187,6 @@ export function toDateInputValue(iso: string, timeZone?: string): string {
   return `${parts.year ?? 1970}-${pad(parts.month ?? 1)}-${pad(parts.day ?? 1)}`;
 }
 
-export function todayDateInput(): string {
-  return toDateInputValue(new Date().toISOString());
-}
-
 export function dateInputsToPeriod(from: string, to: string): { from: string; to: string } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
     return null;
@@ -206,16 +202,6 @@ export function dateInputsToPeriod(from: string, to: string): { from: string; to
   return {
     from: fromDate.toISOString(),
     to: new Date(toDate.getTime() + 24 * 60 * 60 * 1000).toISOString(),
-  };
-}
-
-export function presetPeriod(
-  days: number,
-  anchor: Date = new Date(),
-): { from: string; to: string } {
-  return {
-    from: new Date(anchor.getTime() - days * 24 * 60 * 60 * 1000).toISOString(),
-    to: anchor.toISOString(),
   };
 }
 

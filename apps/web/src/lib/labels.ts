@@ -92,7 +92,7 @@ export const CHECK_IN_REASON_LABELS: Record<CheckInReason, string> = {
 
 export const CHECK_IN_SOURCE_LABELS: Record<CheckInSource, string> = {
   MANUAL: 'Manuel',
-  CSV: 'CSV'
+  CSV: 'CSV',
 };
 
 export const GENDER_LABELS: Record<Gender, string> = {
@@ -170,10 +170,3 @@ export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
   REVOKED: 'Révoquée',
   EXPIRED: 'Expirée',
 };
-
-export function getOptionLabel<T extends string>(
-  labels: Record<T, string>,
-  value: T | null | undefined,
-): string {
-  return value === null || value === undefined ? '—' : labels[value];
-}

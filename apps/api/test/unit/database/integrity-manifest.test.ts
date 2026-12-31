@@ -587,5 +587,4 @@ describe('integrity manifest', () => {
     expect(PROTECTED_OBJECTS.extensions.has('pg_trgm')).toBe(true);
     expect(PROTECTED_OBJECTS.roles.has(RUNTIME_GROUP_ROLE)).toBe(true);
   });
-
 });

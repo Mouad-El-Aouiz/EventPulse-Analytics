@@ -1,4 +1,5 @@
 import { ApiError, ApiNetworkError } from '@/lib/api/errors';
+import type { AuthOrganization, AuthRole } from '../auth.types';
 
 const NETWORK_MESSAGE =
   'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.';
@@ -6,6 +7,44 @@ const GENERIC_LOGIN_MESSAGE = 'La connexion a échoué. Réessayez.';
 const GENERIC_SESSION_MESSAGE = 'La session n’a pas pu être vérifiée. Réessayez.';
 const SERVICE_UNAVAILABLE_MESSAGE =
   'Le service est temporairement indisponible. Réessayez dans quelques instants.';
+
+const AUTH_ROLES = new Set<AuthRole>(['OWNER', 'ADMIN', 'EVENT_MANAGER', 'ANALYST', 'VIEWER']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isAuthOrganization(value: unknown): value is AuthOrganization {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.name === 'string' &&
+    value.name.length > 0 &&
+    typeof value.slug === 'string' &&
+    value.slug.length > 0 &&
+    typeof value.role === 'string' &&
+    AUTH_ROLES.has(value.role as AuthRole)
+  );
+}
+
+export function getLoginOrganizations(error: unknown): AuthOrganization[] | null {
+  if (!(error instanceof ApiError) || error.code !== 'AUTH_ORGANIZATION_REQUIRED') {
+    return null;
+  }
+
+  const organizations = error.extensions.organizations;
+
+  if (
+    !Array.isArray(organizations) ||
+    organizations.length < 2 ||
+    !organizations.every(isAuthOrganization)
+  ) {
+    return null;
+  }
+
+  return organizations;
+}
 
 export function getLoginErrorMessage(error: unknown): string {
   if (error instanceof ApiNetworkError) {
@@ -24,7 +63,7 @@ export function getLoginErrorMessage(error: unknown): string {
     case 'AUTH_NO_ACTIVE_MEMBERSHIP':
       return 'Votre compte ne dispose d’aucune organisation active.';
     case 'AUTH_ORGANIZATION_REQUIRED':
-      return 'Votre compte est associé à plusieurs organisations. La sélection d’organisation n’est pas encore disponible dans cette version.';
+      return 'La liste des organisations n’a pas pu être chargée. Réessayez.';
     case 'AUTH_RATE_LIMITED':
       return error.retryAfterSeconds === undefined
         ? 'Trop de tentatives. Réessayez plus tard.'

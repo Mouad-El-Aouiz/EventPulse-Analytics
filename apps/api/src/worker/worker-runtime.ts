@@ -11,24 +11,14 @@ import {
 import { queueConnectionOptions } from '../shared/queue/queue-connection.js';
 import type { JobProcessor } from './processors.js';
 
-export type WorkerRole =
-  | 'imports'
-  | 'exports'
-  | 'maintenance'
-  | 'invitations'
-  | 'all';
+export type WorkerRole = 'imports' | 'exports' | 'maintenance' | 'invitations' | 'all';
 
 const ROLE_QUEUES: Record<WorkerRole, readonly QueueName[]> = {
   imports: [QUEUE_NAMES.imports],
   exports: [QUEUE_NAMES.exports],
   maintenance: [QUEUE_NAMES.maintenance],
   invitations: [QUEUE_NAMES.invitations],
-  all: [
-    QUEUE_NAMES.imports,
-    QUEUE_NAMES.exports,
-    QUEUE_NAMES.maintenance,
-    QUEUE_NAMES.invitations,
-  ],
+  all: [QUEUE_NAMES.imports, QUEUE_NAMES.exports, QUEUE_NAMES.maintenance, QUEUE_NAMES.invitations],
 };
 
 const WORKER_STARTUP_TIMEOUT_MS = 15_000;
@@ -63,9 +53,7 @@ export interface WorkerRuntime {
   close(): Promise<void>;
 }
 
-export async function createWorkerRuntime(
-  options: WorkerRuntimeOptions,
-): Promise<WorkerRuntime> {
+export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promise<WorkerRuntime> {
   const connection = options.connection ?? queueConnectionOptions();
   const queueNames = ROLE_QUEUES[options.role] ?? [];
 
@@ -143,11 +131,7 @@ export async function createWorkerRuntime(
         Promise.all(workers.map((worker) => worker.waitUntilReady())),
         new Promise<never>((_, reject) => {
           startupTimeout = setTimeout(() => {
-            reject(
-              new Error(
-                `Workers did not become ready within ${WORKER_STARTUP_TIMEOUT_MS}ms`,
-              ),
-            );
+            reject(new Error(`Workers did not become ready within ${WORKER_STARTUP_TIMEOUT_MS}ms`));
           }, WORKER_STARTUP_TIMEOUT_MS);
         }),
       ]);
@@ -156,7 +140,6 @@ export async function createWorkerRuntime(
         clearTimeout(startupTimeout);
       }
     }
-
   } catch (error) {
     await Promise.all(
       workers.map(async (worker) => {

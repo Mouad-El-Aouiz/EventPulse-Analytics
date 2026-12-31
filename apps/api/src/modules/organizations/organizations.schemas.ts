@@ -79,7 +79,6 @@ export const acceptInvitationWithTokenBodySchema = z
   })
   .strict();
 
-
 export const emptyBodySchema = z.preprocess((value) => value ?? {}, z.object({}).strict());
 
 export type UpdateOrganizationBody = z.infer<typeof updateOrganizationBodySchema>;

@@ -19,9 +19,8 @@ import { registerJobProcessor } from './processors.js';
 
 let registered = false;
 
-// Processors are registered once per process, before workers start consuming.
-// Each sub-phase adds its processor factory: imports (4C.3), exports (4C.5),
-// maintenance (4C.6).
+// Register all import, export, maintenance, and invitation processors once
+// before the worker runtime starts consuming jobs.
 export function registerDefaultProcessors(client: PrismaClient): void {
   if (registered) {
     return;

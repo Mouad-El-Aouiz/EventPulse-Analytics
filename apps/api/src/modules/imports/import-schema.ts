@@ -23,12 +23,7 @@ export function isUuid(value: string): boolean {
 }
 
 export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED', 'WAITLISTED'] as const;
-export const REGISTRATION_SOURCES = [
-  'MANUAL',
-  'IMPORT',
-  'PARTNER',
-  'OTHER',
-] as const;
+export const REGISTRATION_SOURCES = ['MANUAL', 'IMPORT', 'PARTNER', 'OTHER'] as const;
 export const PAYMENT_TYPES = ['TICKET', 'BOOTH'] as const;
 export const PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED'] as const;
 export const GENDERS = ['FEMALE', 'MALE', 'NON_BINARY', 'UNDISCLOSED', 'UNKNOWN'] as const;
@@ -115,7 +110,7 @@ class RowReader {
   constructor(
     private readonly header: readonly string[],
     private readonly values: readonly string[],
-  ) { }
+  ) {}
 
   raw(column: string): string | undefined {
     const index = this.header.indexOf(column);
@@ -441,10 +436,10 @@ export function parsePaymentRow(
       : isUuid(registrationIdText)
         ? registrationIdText
         : (errors.push({
-          column: 'registration_id',
-          code: 'INVALID_ID',
-          message: 'Expected a UUID.',
-        }),
+            column: 'registration_id',
+            code: 'INVALID_ID',
+            message: 'Expected a UUID.',
+          }),
           undefined);
 
   const boothReservationId =
@@ -453,10 +448,10 @@ export function parsePaymentRow(
       : isUuid(boothReservationIdText)
         ? boothReservationIdText
         : (errors.push({
-          column: 'booth_reservation_id',
-          code: 'INVALID_ID',
-          message: 'Expected a UUID.',
-        }),
+            column: 'booth_reservation_id',
+            code: 'INVALID_ID',
+            message: 'Expected a UUID.',
+          }),
           undefined);
 
   if (type === 'TICKET' && registrationId === undefined && email === undefined) {

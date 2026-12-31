@@ -1,4 +1,9 @@
-import { Prisma, type Invitation, type Role, type InvitationMailOutboxStatus } from '@prisma/client';
+import {
+  Prisma,
+  type Invitation,
+  type Role,
+  type InvitationMailOutboxStatus,
+} from '@prisma/client';
 import { invitationAlreadyPendingError } from '../organizations.errors.js';
 import type { DatabaseClient } from './database.js';
 
@@ -8,7 +13,7 @@ export interface InvitationWithInviter extends Invitation {
 }
 
 export class InvitationRepository {
-  constructor(private readonly client: Prisma.TransactionClient) { }
+  constructor(private readonly client: Prisma.TransactionClient) {}
 
   list(organizationId: string): Promise<InvitationWithInviter[]> {
     return this.client.invitation.findMany({

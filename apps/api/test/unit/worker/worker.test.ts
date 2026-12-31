@@ -66,7 +66,8 @@ function customLogger(): Logger {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.createRuntime.mockImplementation(async () => state.runtime); state.client.$connect.mockResolvedValue(undefined);
+  state.createRuntime.mockImplementation(async () => state.runtime);
+  state.client.$connect.mockResolvedValue(undefined);
   state.client.$disconnect.mockResolvedValue(undefined);
   state.runtime.close.mockResolvedValue(undefined);
   state.closeQueues.mockResolvedValue(undefined);

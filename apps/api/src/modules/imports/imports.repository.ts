@@ -42,7 +42,7 @@ export interface ImportUpdateData {
 }
 
 export class ImportsRepository {
-  constructor(private readonly client: PrismaClient) { }
+  constructor(private readonly client: PrismaClient) {}
 
   create(data: ImportCreateData): Promise<Import> {
     return this.client.import.create({ data });
@@ -140,10 +140,7 @@ export class ImportsRepository {
   > {
     const conditions: Prisma.ImportWhereInput[] = [
       {
-        OR: [
-          { storageKey: { not: null } },
-          { errorReportKey: { not: null } },
-        ],
+        OR: [{ storageKey: { not: null } }, { errorReportKey: { not: null } }],
       },
     ];
 
@@ -178,9 +175,7 @@ export class ImportsRepository {
       })
       .then((records) =>
         records.flatMap((record) =>
-          record.completedAt === null
-            ? []
-            : [{ ...record, completedAt: record.completedAt }],
+          record.completedAt === null ? [] : [{ ...record, completedAt: record.completedAt }],
         ),
       );
   }

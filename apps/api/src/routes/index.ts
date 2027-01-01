@@ -5,7 +5,6 @@ import { createV1Router } from './v1/index.js';
 export const HEALTH_PATH = '/health';
 export const API_PATH = '/api';
 export const API_VERSION_PATH = '/v1';
-export const API_V1_PREFIX = `${API_PATH}${API_VERSION_PATH}`;
 
 export function createApiRouter(): Router {
   const router = express.Router();

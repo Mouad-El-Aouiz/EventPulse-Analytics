@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { env } from '../../config/env.js';
 
-const SIGNING_KEY = env.JWT_ACCESS_SECRET ?? 'development-only-jwt-secret-change-before-production';
+const SIGNING_KEY = env.JWT_ACCESS_SECRET;
 
 export interface SignedUrlPayload {
   resource: string;

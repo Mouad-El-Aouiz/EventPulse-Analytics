@@ -69,7 +69,7 @@ vi.mock('bullmq', () => {
   return { Worker };
 });
 
-const { createWorkerRuntime, queuesForRole } =
+const { createWorkerRuntime } =
   await import('../../../src/worker/worker-runtime.js');
 
 function fakeLogger(): Logger {
@@ -92,22 +92,6 @@ beforeEach(() => {
   workers.length = 0;
   failure.throwOnWorkerName = undefined;
   failure.rejectReadyOnWorkerName = undefined;
-});
-
-describe('queuesForRole', () => {
-  it('maps each worker role to its documented queues', () => {
-    expect(queuesForRole('imports')).toEqual([QUEUE_NAMES.imports]);
-    expect(queuesForRole('exports')).toEqual([QUEUE_NAMES.exports]);
-    expect(queuesForRole('maintenance')).toEqual([QUEUE_NAMES.maintenance]);
-    expect(queuesForRole('invitations')).toEqual([QUEUE_NAMES.invitations]);
-
-    expect(queuesForRole('all')).toEqual([
-      QUEUE_NAMES.imports,
-      QUEUE_NAMES.exports,
-      QUEUE_NAMES.maintenance,
-      QUEUE_NAMES.invitations,
-    ]);
-  });
 });
 
 describe('createWorkerRuntime', () => {

@@ -23,10 +23,6 @@ const ROLE_QUEUES: Record<WorkerRole, readonly QueueName[]> = {
 
 const WORKER_STARTUP_TIMEOUT_MS = 15_000;
 
-export function queuesForRole(role: WorkerRole): readonly QueueName[] {
-  return ROLE_QUEUES[role] ?? [];
-}
-
 function concurrencyFor(queueName: QueueName): number {
   switch (queueName) {
     case QUEUE_NAMES.imports:

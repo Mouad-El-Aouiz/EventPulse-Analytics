@@ -2,7 +2,6 @@ import type { EventStatus, EventType, PrismaClient } from '@prisma/client';
 import type {
   AnalyticsMode,
   AnalyticsPrincipal,
-  AnalyticsRequest,
   ResolvedScope,
   ScopeEvent,
 } from './analytics.types.js';
@@ -21,7 +20,7 @@ interface ScopeResolverOptions {
 }
 
 export class ScopeResolver {
-  constructor(private readonly client: PrismaClient) {}
+  constructor(private readonly client: PrismaClient) { }
 
   async resolve(
     principal: AnalyticsPrincipal,
@@ -138,13 +137,4 @@ export class ScopeResolver {
   private isStatusAllowed(status: EventStatus, allowedStatuses: ReadonlySet<EventStatus>): boolean {
     return allowedStatuses.has(status);
   }
-}
-
-export function scopeOptionsFromRequest(request: AnalyticsRequest): ScopeResolverOptions {
-  return {
-    mode: request.mode,
-    eventType: request.eventType,
-    eventStatuses: request.eventStatuses,
-    eventIds: request.eventIds,
-  };
 }

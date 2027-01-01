@@ -53,7 +53,7 @@ export interface CreateAppOptions {
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
 
-  app.set('trust proxy', env.TRUST_PROXY_HOPS ?? 0);
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.use(helmet());
   app.use(cors(CORS_OPTIONS));
   app.use(requestLogger({ logger: options.logger }));

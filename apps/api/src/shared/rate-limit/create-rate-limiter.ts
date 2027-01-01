@@ -12,8 +12,8 @@ export function createRateLimiter(): RateLimiter {
 
   return new RateLimiter({
     store,
-    keyPrefix: env.REDIS_KEY_PREFIX ?? 'eventpulse',
-    pepper: env.REFRESH_TOKEN_PEPPER ?? 'development-only-rate-limit-pepper',
+    keyPrefix: env.REDIS_KEY_PREFIX,
+    pepper: env.REFRESH_TOKEN_PEPPER,
     // Defense in depth: even if config validation is bypassed, production auth
     // rate limiting must never fall back to fail-open.
     failClosed: env.NODE_ENV === 'production' || (env.AUTH_RATE_LIMIT_FAIL_CLOSED ?? true),

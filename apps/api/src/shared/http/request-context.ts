@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { authenticationRequiredError, forbiddenError } from './authorization.js';
+import { forbiddenError } from './authorization.js';
 import type { ActorContext } from '../types/actor-context.js';
 
 const MAX_USER_AGENT_LENGTH = 1000;
@@ -12,14 +12,6 @@ export interface RequestMetadata {
 export function requireActor(req: Request): ActorContext {
   if (req.actor === undefined) {
     throw forbiddenError();
-  }
-
-  return req.actor;
-}
-
-export function requireAuthenticatedRequest(req: Request): ActorContext {
-  if (req.actor === undefined) {
-    throw authenticationRequiredError();
   }
 
   return req.actor;

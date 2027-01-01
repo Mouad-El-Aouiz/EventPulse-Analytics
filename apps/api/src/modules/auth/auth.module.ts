@@ -36,10 +36,6 @@ import { createRequireOriginMiddleware } from './middleware/require-origin.middl
 import { createTenantContextMiddleware } from './middleware/tenant-context.middleware.js';
 import { createUserRateLimitMiddleware } from './middleware/user-rate-limit.middleware.js';
 
-const FALLBACK_JWT_SECRET = 'development-only-jwt-secret-change-before-production';
-const FALLBACK_REFRESH_PEPPER = 'development-only-refresh-pepper-change-before-production';
-const FALLBACK_RESET_PEPPER = 'development-only-reset-pepper-change-before-production';
-const FALLBACK_ORIGIN = 'http://localhost:5173';
 const USER_ROUTE_MAX_ATTEMPTS = 300;
 const USER_ROUTE_WINDOW_SECONDS = 60;
 const DEFAULT_AUTH_AUDIT_FLUSH_TIMEOUT_MS = 3_000;
@@ -89,11 +85,11 @@ function buildInfrastructure(): AuthInfrastructure {
   const rateLimiter = createRateLimiter();
 
   const tokens = new TokenService({
-    secret: env.JWT_ACCESS_SECRET ?? FALLBACK_JWT_SECRET,
-    issuer: env.JWT_ISSUER ?? 'eventpulse-analytics',
-    audience: env.JWT_AUDIENCE ?? 'eventpulse-api',
-    keyId: env.JWT_KEY_ID ?? 'primary',
-    accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS ?? 900,
+    secret: env.JWT_ACCESS_SECRET,
+    issuer: env.JWT_ISSUER,
+    audience: env.JWT_AUDIENCE,
+    keyId: env.JWT_KEY_ID,
+    accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS,
   });
 
   const unitOfWork = new PrismaAuthUnitOfWork(client);
@@ -104,18 +100,17 @@ function buildInfrastructure(): AuthInfrastructure {
     tokens,
     unitOfWork,
     clock,
-    refreshPepper: env.REFRESH_TOKEN_PEPPER ?? FALLBACK_REFRESH_PEPPER,
-    slidingTtlSeconds: env.REFRESH_SLIDING_TTL_SECONDS ?? 7 * 24 * 60 * 60,
-    absoluteTtlSeconds: env.SESSION_ABSOLUTE_TTL_SECONDS ?? 30 * 24 * 60 * 60,
+    refreshPepper: env.REFRESH_TOKEN_PEPPER,
+    slidingTtlSeconds: env.REFRESH_SLIDING_TTL_SECONDS,
+    absoluteTtlSeconds: env.SESSION_ABSOLUTE_TTL_SECONDS,
   });
-
   const mail: MailPort =
     env.RESEND_API_KEY && env.MAIL_FROM && env.WEB_APP_URL
       ? new ResendMailAdapter({
-          apiKey: env.RESEND_API_KEY,
-          from: env.MAIL_FROM,
-          webAppUrl: env.WEB_APP_URL,
-        })
+        apiKey: env.RESEND_API_KEY,
+        from: env.MAIL_FROM,
+        webAppUrl: env.WEB_APP_URL,
+      })
       : new NullMailPort(env.NODE_ENV !== 'production');
 
   const invitationAccounts = new AuthInvitationAccountGateway({
@@ -135,8 +130,8 @@ function buildInfrastructure(): AuthInfrastructure {
     unitOfWork,
     tokens,
     clock,
-    resetPepper: env.PASSWORD_RESET_TOKEN_PEPPER ?? FALLBACK_RESET_PEPPER,
-    resetTtlSeconds: env.PASSWORD_RESET_TTL_SECONDS ?? 1800,
+    resetPepper: env.PASSWORD_RESET_TOKEN_PEPPER,
+    resetTtlSeconds: env.PASSWORD_RESET_TTL_SECONDS,
   });
 
   const service = new AuthService({
@@ -151,40 +146,36 @@ function buildInfrastructure(): AuthInfrastructure {
     rateLimiter,
     clock,
     logger,
-    refreshPepper: env.REFRESH_TOKEN_PEPPER ?? FALLBACK_REFRESH_PEPPER,
-    resetPepper: env.PASSWORD_RESET_TOKEN_PEPPER ?? FALLBACK_RESET_PEPPER,
+    refreshPepper: env.REFRESH_TOKEN_PEPPER,
+    resetPepper: env.PASSWORD_RESET_TOKEN_PEPPER,
     loginLimit: {
-      maxAttempts: env.AUTH_LOGIN_MAX_ATTEMPTS ?? 10,
-      windowSeconds: env.AUTH_LOGIN_WINDOW_SECONDS ?? 900,
+      maxAttempts: env.AUTH_LOGIN_MAX_ATTEMPTS,
+      windowSeconds: env.AUTH_LOGIN_WINDOW_SECONDS,
     },
     forgotLimit: {
-      maxAttempts: env.AUTH_FORGOT_MAX_ATTEMPTS ?? 5,
-      windowSeconds: env.AUTH_FORGOT_WINDOW_SECONDS ?? 3600,
+      maxAttempts: env.AUTH_FORGOT_MAX_ATTEMPTS,
+      windowSeconds: env.AUTH_FORGOT_WINDOW_SECONDS,
     },
     refreshLimit: {
-      maxAttempts: env.AUTH_REFRESH_MAX_ATTEMPTS ?? 60,
-      windowSeconds: env.AUTH_REFRESH_WINDOW_SECONDS ?? 3600,
+      maxAttempts: env.AUTH_REFRESH_MAX_ATTEMPTS,
+      windowSeconds: env.AUTH_REFRESH_WINDOW_SECONDS,
     },
     lockout: {
-      threshold: env.AUTH_LOCKOUT_THRESHOLD ?? 5,
-      baseSeconds: env.AUTH_LOCKOUT_BASE_SECONDS ?? 60,
-      maxSeconds: env.AUTH_LOCKOUT_MAX_SECONDS ?? 86_400,
+      threshold: env.AUTH_LOCKOUT_THRESHOLD,
+      baseSeconds: env.AUTH_LOCKOUT_BASE_SECONDS,
+      maxSeconds: env.AUTH_LOCKOUT_MAX_SECONDS,
     },
   });
 
   activeAuthService = service;
 
-  let allowedOrigins = parseAllowedOrigins(env.CORS_ALLOWED_ORIGINS);
-
-  if (allowedOrigins.length === 0 && env.NODE_ENV !== 'production') {
-    allowedOrigins = [FALLBACK_ORIGIN];
-  }
+  const allowedOrigins = parseAllowedOrigins(env.CORS_ALLOWED_ORIGINS);
 
   const controller = new AuthController({
     service,
     allowedOrigins,
     cookie: {
-      secure: env.AUTH_COOKIE_SECURE ?? env.NODE_ENV === 'production',
+      secure: env.AUTH_COOKIE_SECURE,
       domain: env.AUTH_COOKIE_DOMAIN,
     },
   });
